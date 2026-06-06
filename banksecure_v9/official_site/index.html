@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>NexaBank — Personal Banking</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --navy:#0d1b2a;--navy2:#162032;--navy3:#1e2d40;
+  --slate:#2c3e54;--blue:#2563eb;--blue2:#1d4ed8;
+  --accent:#f59e0b;--green:#059669;--red:#dc2626;
+  --text:#f8fafc;--muted:#94a3b8;--muted2:#64748b;
+  --border:#243347;--border2:#1a2a3a;
+  --card:#162032;--card2:#1a2a3a;
+  --font:'DM Sans',sans-serif;--serif:'DM Serif Display',serif;
+  --radius:12px;--radius-lg:18px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:var(--font);background:var(--navy);color:var(--text);min-height:100vh;font-size:15px;line-height:1.5;}
+a{text-decoration:none;color:inherit;}
+button{cursor:pointer;font-family:var(--font);}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--slate);border-radius:99px;}
+
+/* ── UTILS ── */
+.page{display:none;} .page.active{display:block;}
+.hidden{display:none!important;}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.25);
+      border-top-color:#fff;border-radius:50%;animation:spin .55s linear infinite;vertical-align:middle;margin-right:6px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.err-box{background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.3);
+         color:#fca5a5;border-radius:8px;padding:.65rem 1rem;font-size:.84rem;
+         margin-bottom:1rem;display:none;line-height:1.5;}
+.ok-box{background:rgba(5,150,105,.1);border:1px solid rgba(5,150,105,.3);
+        color:#6ee7b7;border-radius:8px;padding:.65rem 1rem;font-size:.84rem;
+        margin-bottom:1rem;display:none;line-height:1.5;}
+.dev-box{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);
+         color:#fcd34d;border-radius:8px;padding:.75rem 1rem;font-size:.84rem;
+         margin-bottom:1rem;display:none;line-height:1.6;}
+
+/* ── NAV ── */
+nav{position:sticky;top:0;z-index:200;background:rgba(13,27,42,.96);
+    backdrop-filter:blur(12px);border-bottom:1px solid var(--border);
+    display:flex;align-items:center;justify-content:space-between;
+    padding:.9rem 2.5rem;}
+.nav-logo{display:flex;align-items:center;gap:.5rem;}
+.nav-logo-mark{width:32px;height:32px;background:var(--blue);border-radius:8px;
+               display:flex;align-items:center;justify-content:center;font-size:.95rem;}
+.nav-logo-name{font-family:var(--serif);font-size:1.25rem;letter-spacing:-.01em;}
+.nav-right{display:flex;gap:.7rem;align-items:center;}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;
+     gap:.4rem;border:none;border-radius:9px;padding:.6rem 1.3rem;
+     font-size:.88rem;font-weight:500;transition:all .18s;line-height:1;}
+.btn-sm{padding:.45rem 1rem;font-size:.82rem;}
+.btn-lg{padding:.8rem 1.8rem;font-size:.95rem;border-radius:11px;}
+.btn-xl{padding:1rem 2.2rem;font-size:1rem;border-radius:12px;}
+.btn-primary{background:var(--blue);color:#fff;}
+.btn-primary:hover{background:var(--blue2);transform:translateY(-1px);}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border);}
+.btn-ghost:hover{background:var(--card);color:var(--text);}
+.btn-outline{background:transparent;color:var(--text);border:1px solid var(--border2);}
+.btn-outline:hover{border-color:var(--blue);color:var(--blue);}
+.btn-danger{background:var(--red);color:#fff;}
+.btn-block{width:100%;}
+.btn:disabled{opacity:.55;cursor:wait;transform:none!important;}
+
+/* ── FORM ── */
+.field{margin-bottom:1rem;}
+.field label{display:block;font-size:.8rem;color:var(--muted);font-weight:500;
+             margin-bottom:.45rem;letter-spacing:.02em;text-transform:uppercase;}
+.field label em{font-style:normal;color:var(--blue);text-transform:none;letter-spacing:0;}
+.field input,.field select{
+  width:100%;background:var(--card2);border:1px solid var(--border);
+  border-radius:9px;padding:.72rem 1rem;color:var(--text);font-size:.93rem;
+  font-family:var(--font);transition:border-color .15s,box-shadow .15s;}
+.field input::placeholder{color:var(--muted2);}
+.field input:focus,.field select:focus{
+  outline:none;border-color:var(--blue);
+  box-shadow:0 0 0 3px rgba(37,99,235,.18);}
+.field input[type=tel]{letter-spacing:.03em;}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;}
+.field-hint{font-size:.77rem;color:var(--muted2);margin-top:.35rem;}
+
+/* ── DIVIDER ── */
+.divider{display:flex;align-items:center;gap:.8rem;margin:1.2rem 0;color:var(--muted2);font-size:.8rem;}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* ── HOME PAGE ── */
+#page-home{min-height:100vh;}
+.hero{padding:6rem 2rem 5rem;text-align:center;position:relative;
+      background:radial-gradient(ellipse 80% 50% at 50% -10%,rgba(37,99,235,.22) 0%,transparent 70%);}
+.hero-eyebrow{display:inline-flex;align-items:center;gap:.5rem;
+              background:rgba(37,99,235,.12);border:1px solid rgba(37,99,235,.25);
+              border-radius:999px;padding:.3rem .95rem;font-size:.78rem;color:#93c5fd;
+              letter-spacing:.05em;text-transform:uppercase;font-weight:500;margin-bottom:2rem;}
+.hero h1{font-family:var(--serif);font-size:clamp(2.8rem,6vw,4.4rem);
+         line-height:1.1;letter-spacing:-.02em;margin-bottom:1.4rem;font-weight:400;}
+.hero h1 em{font-style:normal;color:var(--accent);}
+.hero p{color:var(--muted);font-size:1.05rem;max-width:480px;margin:0 auto 2.8rem;line-height:1.7;}
+.hero-cta{display:flex;gap:.9rem;justify-content:center;flex-wrap:wrap;}
+
+/* Trust bar */
+.trust-bar{display:flex;align-items:center;justify-content:center;gap:2.5rem;
+           padding:2.2rem 2rem;border-top:1px solid var(--border);border-bottom:1px solid var(--border);
+           background:var(--navy2);}
+.trust-item{display:flex;align-items:center;gap:.6rem;color:var(--muted);font-size:.85rem;}
+.trust-dot{width:7px;height:7px;border-radius:50%;background:var(--green);}
+
+/* Features */
+.features-section{padding:5rem 2rem;max-width:1080px;margin:0 auto;}
+.section-label{font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;
+               color:var(--blue);font-weight:600;margin-bottom:.8rem;}
+.section-title{font-family:var(--serif);font-size:clamp(2rem,4vw,2.8rem);
+               line-height:1.2;margin-bottom:1rem;font-weight:400;}
+.features-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1.5rem;margin-top:3rem;}
+.feat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);
+           padding:2rem;transition:border-color .2s,transform .2s;}
+.feat-card:hover{border-color:var(--blue);transform:translateY(-3px);}
+.feat-icon-wrap{width:46px;height:46px;background:rgba(37,99,235,.15);border-radius:12px;
+                display:flex;align-items:center;justify-content:center;
+                font-size:1.3rem;margin-bottom:1.2rem;}
+.feat-card h3{font-size:1rem;font-weight:600;margin-bottom:.5rem;}
+.feat-card p{color:var(--muted);font-size:.87rem;line-height:1.6;}
+
+/* ── AUTH PAGES ── */
+.auth-layout{min-height:calc(100vh - 64px);display:flex;align-items:center;
+             justify-content:center;padding:2.5rem 1.5rem;}
+.auth-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);
+           padding:2.4rem;width:100%;max-width:440px;}
+.auth-header{margin-bottom:1.8rem;}
+.auth-header h2{font-family:var(--serif);font-size:1.8rem;font-weight:400;margin-bottom:.3rem;}
+.auth-header p{color:var(--muted);font-size:.88rem;}
+.auth-footer{color:var(--muted);font-size:.85rem;text-align:center;margin-top:1.2rem;}
+.auth-footer a{color:var(--blue);cursor:pointer;}
+.auth-footer a:hover{text-decoration:underline;}
+
+/* OTP input */
+#otp-input{font-size:2rem;letter-spacing:.8rem;text-align:center;font-weight:600;
+           font-family:'DM Serif Display',serif;padding:.9rem;}
+.otp-channel-badge{display:inline-flex;align-items:center;gap:.4rem;
+                   background:rgba(5,150,105,.12);border:1px solid rgba(5,150,105,.3);
+                   color:#6ee7b7;border-radius:6px;padding:.3rem .7rem;
+                   font-size:.78rem;margin-bottom:1rem;}
+
+/* Forgot panel */
+.forgot-panel{background:var(--card2);border:1px solid var(--border);
+              border-radius:10px;padding:1.4rem;margin-top:1rem;}
+.forgot-panel h4{font-size:.92rem;font-weight:600;margin-bottom:.3rem;}
+.forgot-panel p{font-size:.82rem;color:var(--muted);margin-bottom:.9rem;line-height:1.5;}
+
+/* ── DASHBOARD ── */
+#page-dashboard{display:none;}
+#page-dashboard.active{display:flex;flex-direction:column;min-height:100vh;}
+.dash-body{display:flex;flex:1;}
+
+/* Sidebar */
+.sidebar{width:220px;background:var(--navy2);border-right:1px solid var(--border);
+         padding:1.5rem 1rem;display:flex;flex-direction:column;flex-shrink:0;}
+.sb-brand{display:flex;align-items:center;gap:.5rem;padding:.4rem .6rem;margin-bottom:1.8rem;}
+.sb-brand-mark{width:28px;height:28px;background:var(--blue);border-radius:7px;
+               display:flex;align-items:center;justify-content:center;font-size:.85rem;}
+.sb-brand-name{font-family:var(--serif);font-size:1.1rem;}
+.sb-section{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;
+            color:var(--muted2);padding:.3rem .7rem;margin-bottom:.3rem;margin-top:.8rem;}
+.sb-item{display:flex;align-items:center;gap:.65rem;padding:.65rem .8rem;
+         border-radius:9px;color:var(--muted);font-size:.87rem;font-weight:500;
+         cursor:pointer;transition:all .15s;margin-bottom:.1rem;}
+.sb-item:hover{background:rgba(255,255,255,.05);color:var(--text);}
+.sb-item.active{background:rgba(37,99,235,.15);color:var(--text);}
+.sb-item .icon{font-size:1rem;width:20px;text-align:center;}
+.sb-bottom{margin-top:auto;}
+.sb-user{background:var(--navy3);border-radius:10px;padding:.9rem;margin-bottom:.6rem;}
+.sb-user-name{font-size:.87rem;font-weight:600;margin-bottom:.1rem;}
+.sb-user-acc{font-size:.75rem;color:var(--muted);}
+.sb-logout{display:flex;align-items:center;gap:.6rem;padding:.65rem .8rem;
+           border-radius:9px;color:#fca5a5;font-size:.87rem;cursor:pointer;
+           transition:background .15s;}
+.sb-logout:hover{background:rgba(220,38,38,.1);}
+
+/* Main area */
+.dash-main{flex:1;padding:2.5rem;overflow-y:auto;background:var(--navy);}
+.dash-topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem;}
+.dash-topbar h2{font-family:var(--serif);font-size:1.6rem;font-weight:400;}
+.avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--blue),#7c3aed);
+        display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.95rem;}
+
+/* Stats grid */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1.2rem;margin-bottom:1.8rem;}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.4rem;}
+.stat-card.primary{background:linear-gradient(140deg,#1d4ed8 0%,#4f46e5 100%);border:none;}
+.stat-label{font-size:.76rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.5rem;}
+.stat-card.primary .stat-label{color:rgba(255,255,255,.65);}
+.stat-value{font-size:1.7rem;font-weight:600;letter-spacing:-.02em;}
+.stat-sub{font-size:.77rem;color:rgba(255,255,255,.55);margin-top:.3rem;}
+.stat-pill{display:inline-flex;align-items:center;gap:.3rem;background:rgba(5,150,105,.18);
+           color:#6ee7b7;border-radius:5px;font-size:.72rem;padding:.15rem .5rem;margin-top:.4rem;}
+
+/* Chart */
+.chart-panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+             padding:1.5rem;margin-bottom:1.8rem;}
+.chart-panel-title{font-size:.88rem;font-weight:600;color:var(--muted);margin-bottom:1rem;
+                   display:flex;align-items:center;gap:.5rem;}
+canvas{max-height:180px;}
+
+/* Transactions */
+.section-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:.9rem;}
+.section-hdr h3{font-size:.95rem;font-weight:600;}
+.txn-list{display:flex;flex-direction:column;gap:.5rem;}
+.txn-row{display:flex;align-items:center;gap:1rem;background:var(--card);
+         border:1px solid var(--border);border-radius:10px;padding:.9rem 1.1rem;
+         transition:border-color .15s;}
+.txn-row:hover{border-color:var(--slate);}
+.txn-dot{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;
+         justify-content:center;font-size:.72rem;font-weight:700;flex-shrink:0;}
+.txn-dot.out{background:rgba(220,38,38,.15);color:#f87171;}
+.txn-dot.in{background:rgba(5,150,105,.15);color:#6ee7b7;}
+.txn-info{flex:1;}
+.txn-name{font-size:.88rem;font-weight:500;}
+.txn-date{font-size:.75rem;color:var(--muted);}
+.txn-amount{font-weight:600;font-size:.95rem;}
+.txn-amount.out{color:#f87171;}
+.txn-amount.in{color:#6ee7b7;}
+.empty-state{color:var(--muted);font-size:.88rem;padding:2rem;text-align:center;}
+
+/* Transfer */
+.transfer-wrap{max-width:520px;}
+.balance-chip{display:flex;align-items:center;justify-content:space-between;
+              background:var(--card2);border-radius:9px;padding:.9rem 1.1rem;margin-bottom:1.5rem;}
+.balance-chip .lbl{font-size:.83rem;color:var(--muted);}
+.balance-chip .val{font-size:1rem;font-weight:600;color:var(--blue);}
+
+/* Toast */
+.toast{position:fixed;bottom:1.8rem;right:1.8rem;z-index:9999;
+       background:var(--card);border:1px solid var(--border);
+       border-radius:10px;padding:.85rem 1.3rem;font-size:.87rem;
+       opacity:0;transform:translateY(10px);transition:all .3s;pointer-events:none;
+       display:flex;align-items:center;gap:.6rem;max-width:320px;}
+.toast.show{opacity:1;transform:translateY(0);}
+.toast.ok{border-color:var(--green);color:#6ee7b7;}
+.toast.fail{border-color:var(--red);color:#fca5a5;}
+
+/* Responsive */
+@media(max-width:680px){
+  nav{padding:.8rem 1.2rem;}
+  .hero{padding:4rem 1.2rem 3rem;}
+  .sidebar{display:none;}
+  .dash-main{padding:1.5rem;}
+  .field-row{grid-template-columns:1fr;}
+  .trust-bar{flex-direction:column;gap:1rem;}
+}
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════ NAV ═══════════════ -->
+<nav id="main-nav">
+  <div class="nav-logo">
+    <div class="nav-logo-mark">🏦</div>
+    <span class="nav-logo-name">NexaBank</span>
+  </div>
+  <div class="nav-right" id="nav-right">
+    <button class="btn btn-ghost btn-sm" onclick="showPage('login')">Sign In</button>
+    <button class="btn btn-primary btn-sm" onclick="showPage('register')">Open Account</button>
+  </div>
+</nav>
+
+<!-- ═══════════════ HOME ═══════════════ -->
+<div class="page active" id="page-home">
+  <div class="hero">
+    <div class="hero-eyebrow">🔒 Bank-grade security · FDIC Protected</div>
+    <h1>Banking built for<br>people who <em>move fast</em></h1>
+    <p>Instant transfers, real-time alerts, and two-factor login protection. Your money, always secure.</p>
+    <div class="hero-cta">
+      <button class="btn btn-primary btn-xl" onclick="showPage('register')">Open Free Account →</button>
+      <button class="btn btn-ghost btn-xl" onclick="showPage('login')">Sign In</button>
+      <button class="btn btn-ghost btn-xl" onclick="goToAdminPortal()">Admin Portal</button>
+    </div>
+  </div>
+
+  <div class="trust-bar">
+    <div class="trust-item"><span class="trust-dot"></span> 256-bit Encryption</div>
+    <div class="trust-item"><span class="trust-dot"></span> WhatsApp 2FA Login</div>
+    <div class="trust-item"><span class="trust-dot"></span> ML Fraud Detection</div>
+    <div class="trust-item"><span class="trust-dot"></span> Instant Transfers</div>
+  </div>
+
+  <div class="features-section">
+    <div class="section-label">Why NexaBank</div>
+    <div class="section-title">Security without<br>the complexity</div>
+    <div class="features-grid">
+      <div class="feat-card">
+        <div class="feat-icon-wrap">📱</div>
+        <h3>WhatsApp OTP Login</h3>
+        <p>Every login sends a 6-digit OTP to your registered WhatsApp — end-to-end encrypted via the Signal protocol. Far more secure than plain email.</p>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon-wrap">⚡</div>
+        <h3>Real-Time Transfers</h3>
+        <p>Send money to any NexaBank account instantly. Your balance updates the moment the transfer completes, every time.</p>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon-wrap">🤖</div>
+        <h3>AI Threat Detection</h3>
+        <p>Our ML Isolation Forest model monitors for brute-force and credential stuffing attacks 24/7, blocking them before they reach your account.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ LOGIN ═══════════════ -->
+<div class="page" id="page-login">
+  <div class="auth-layout">
+    <div class="auth-card">
+      <div class="auth-header">
+        <h2>Welcome back</h2>
+        <p>Sign in to your NexaBank account</p>
+      </div>
+      <div class="err-box" id="login-err"></div>
+      <div class="field">
+        <label>Username</label>
+        <input type="text" id="l-user" placeholder="your_username" autocomplete="username"/>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="l-pass" placeholder="••••••••" autocomplete="current-password"
+               onkeydown="if(event.key==='Enter')doLogin()"/>
+      </div>
+      <button class="btn btn-primary btn-lg btn-block" id="login-btn" onclick="doLogin()">Sign In</button>
+
+      <!-- Forgot password -->
+      <div class="divider">or</div>
+      <button class="btn btn-outline btn-block btn-sm" onclick="toggleForgot()" style="margin-bottom:.5rem;">
+        Forgot Password?
+      </button>
+      <div class="forgot-panel hidden" id="forgot-panel">
+        <h4>Reset your password</h4>
+        <p>Enter your username — we'll send a temporary password to your registered contact.</p>
+        <div class="err-box" id="fp-err"></div>
+        <div class="ok-box" id="fp-ok"></div>
+        <div class="dev-box" id="fp-dev"></div>
+        <div class="field">
+          <input type="text" id="fp-user" placeholder="Username"/>
+        </div>
+        <div style="display:flex;gap:.6rem;">
+          <button class="btn btn-primary" style="flex:1" onclick="doForgot()">Send Reset</button>
+          <button class="btn btn-ghost" onclick="toggleForgot()">Cancel</button>
+        </div>
+      </div>
+
+      <div class="auth-footer">Don't have an account? <a onclick="showPage('register')">Open one free</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ OTP ═══════════════ -->
+<div class="page" id="page-otp">
+  <div class="auth-layout">
+    <div class="auth-card">
+      <div class="auth-header">
+        <h2>Verify it's you</h2>
+        <p id="otp-sub-text">Enter the 6-digit code sent to your registered contact.</p>
+      </div>
+      <div class="dev-box" id="dev-banner"></div>
+      <div id="otp-channel-wrap" style="margin-bottom:1rem;"></div>
+      <div class="err-box" id="otp-err"></div>
+      <div class="field">
+        <label>One-Time Password</label>
+        <input type="text" id="otp-input" placeholder="— — — — — —" maxlength="6" inputmode="numeric"
+               onkeydown="if(event.key==='Enter')doVerifyOtp()"/>
+      </div>
+      <button class="btn btn-primary btn-lg btn-block" id="otp-btn" onclick="doVerifyOtp()" style="margin-bottom:.7rem">
+        Verify &amp; Sign In
+      </button>
+      <button class="btn btn-ghost btn-block btn-sm" onclick="doResendOtp()">Resend Code</button>
+      <div class="auth-footer"><a onclick="showPage('login')">← Back to Sign In</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ REGISTER ═══════════════ -->
+<div class="page" id="page-register">
+  <div class="auth-layout">
+    <div class="auth-card">
+      <div class="auth-header">
+        <h2>Open your account</h2>
+        <p>Takes under two minutes. Free forever.</p>
+      </div>
+      <div class="err-box" id="reg-err"></div>
+      <div class="ok-box" id="reg-ok"></div>
+      <div class="field-row">
+        <div class="field">
+          <label>Full Name</label>
+          <input type="text" id="r-name" placeholder="firstname lastname" autocomplete="name"/>
+        </div>
+        <div class="field">
+          <label>Username</label>
+          <input type="text" id="r-user" placeholder="usxxxx" autocomplete="username"/>
+        </div>
+      </div>
+      <div class="field">
+        <label>Email Address</label>
+        <input type="email" id="r-email" placeholder="axxxx@gmail.com" autocomplete="email"/>
+      </div>
+      <div class="field">
+        <label>Phone Number <em>(for WhatsApp OTP — recommended)</em></label>
+        <input type="tel" id="r-phone" placeholder="+91 9xxxxxxxxx" autocomplete="tel"/>
+        <div class="field-hint">Include country code e.g. +91 for India. Used for WhatsApp OTP delivery.</div>
+      </div>
+      <div class="field">
+        <label>Password <em style="color:var(--muted2);">(min 6 characters)</em></label>
+        <input type="password" id="r-pass" placeholder="Choose a strong password" autocomplete="new-password"
+               onkeydown="if(event.key==='Enter')doRegister()"/>
+      </div>
+      <button class="btn btn-primary btn-lg btn-block" id="reg-btn" onclick="doRegister()">Create Account</button>
+      <div class="auth-footer">Already a member? <a onclick="showPage('login')">Sign in</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ DASHBOARD ═══════════════ -->
+<div class="page" id="page-dashboard">
+  <div class="dash-body">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="sb-brand">
+        <div class="sb-brand-mark">🏦</div>
+        <span class="sb-brand-name">NexaBank</span>
+      </div>
+      <div class="sb-section">Main</div>
+      <div class="sb-item active" id="ni-overview" onclick="showSection('overview')">
+        <span class="icon">📊</span> Overview
+      </div>
+      <div class="sb-item" id="ni-transfer" onclick="showSection('transfer')">
+        <span class="icon">↗</span> Send Money
+      </div>
+      <div class="sb-bottom">
+        <div class="sb-user">
+          <div class="sb-user-name" id="sb-name">—</div>
+          <div class="sb-user-acc" id="sb-acc"></div>
+        </div>
+        <div class="sb-logout" onclick="doLogout()">
+          <span>↩</span> Sign out
+        </div>
+      </div>
+    </div>
+
+    <!-- Main -->
+    <div class="dash-main">
+
+      <!-- Overview -->
+      <div id="sec-overview">
+        <div class="dash-topbar">
+          <h2>Good day, <span id="d-name">—</span> 👋</h2>
+          <div class="avatar" id="d-avatar">A</div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card primary">
+            <div class="stat-label">Total Balance</div>
+            <div class="stat-value" id="d-balance">₹0</div>
+            <div class="stat-sub" id="d-acc"></div>
+            <div class="stat-pill">● Active</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Monthly Spending</div>
+            <div class="stat-value" id="d-monthly">₹0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Transactions</div>
+            <div class="stat-value" id="d-txn-count">0</div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="chart-panel-title">📈 Spending Activity</div>
+          <canvas id="spending-chart"></canvas>
+        </div>
+
+        <div class="section-hdr">
+          <h3>Recent Activity</h3>
+        </div>
+        <div class="txn-list" id="txn-list"></div>
+      </div>
+
+      <!-- Send Money -->
+      <div id="sec-transfer" style="display:none">
+        <div class="dash-topbar">
+          <h2>Send Money</h2>
+        </div>
+        <div class="transfer-wrap">
+          <div class="balance-chip">
+            <span class="lbl">Available balance</span>
+            <span class="val" id="t-balance">₹0</span>
+          </div>
+          <div class="err-box" id="t-err"></div>
+          <div class="ok-box" id="t-ok"></div>
+          <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.8rem;">
+            <div class="field">
+              <label>Recipient Account Number</label>
+              <input type="text" id="t-acc" placeholder="10-digit account number" maxlength="10"/>
+            </div>
+            <div class="field">
+              <label>Amount (₹)</label>
+              <input type="number" id="t-amt" placeholder="0.00" min="1" step="0.01"/>
+            </div>
+            <button class="btn btn-primary btn-lg btn-block" id="t-btn" onclick="doTransfer()">
+              Send Money →
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end dash-main -->
+  </div><!-- end dash-body -->
+</div>
+
+<script>
+// ── Config ────────────────────────────────────────────────────────────────────
+function localApiBase(port) {
+  const host = window.location.hostname || "localhost";
+  return `http://${host}:${port}`;
+}
+
+const API = window.OFFICIAL_API || localApiBase(5000);
+
+let token = '', tempToken = '', spendChart = null;
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(e => e.classList.remove('active'));
+  const el = document.getElementById('page-' + p);
+  if (el) el.classList.add('active');
+  const nr = document.getElementById('nav-right');
+  if (p === 'dashboard') {
+    nr.innerHTML = `<button class="btn btn-ghost btn-sm" onclick="doLogout()">Sign Out</button>`;
+  } else {
+    nr.innerHTML = `
+      <button class="btn btn-ghost btn-sm" onclick="showPage('login')">Sign In</button>
+      <button class="btn btn-primary btn-sm" onclick="showPage('register')">Open Account</button>`;
+  }
+}
+
+function showSection(s) {
+  ['overview','transfer'].forEach(n => {
+    document.getElementById('sec-' + n).style.display = n === s ? 'block' : 'none';
+    const ni = document.getElementById('ni-' + n);
+    if (ni) ni.classList.toggle('active', n === s);
+  });
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function toast(msg, type = 'ok') {
+  const t = document.getElementById('toast');
+  const icon = type === 'ok' ? '✓' : '✕';
+  t.innerHTML = `<span>${icon}</span> ${msg}`;
+  t.className = 'toast show ' + type;
+  setTimeout(() => t.className = 'toast', 3800);
+}
+
+// ── Error/OK helpers ──────────────────────────────────────────────────────────
+function showMsg(id, msg, cls = 'err-box') {
+  const e = document.getElementById(id);
+  if (!e) return;
+  e.textContent = msg; e.className = cls; e.style.display = 'block';
+}
+function hideAll(...ids) { ids.forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; }); }
+function toggleForgot() {
+  const p = document.getElementById('forgot-panel');
+  p.classList.toggle('hidden');
+  hideAll('fp-err','fp-ok','fp-dev');
+}
+
+// ── Forgot password ───────────────────────────────────────────────────────────
+async function doForgot() {
+  hideAll('fp-err','fp-ok','fp-dev');
+  const username = document.getElementById('fp-user').value.trim();
+  if (!username) { showMsg('fp-err','Please enter your username.'); return; }
+  try {
+    const r = await fetch(`${API}/api/auth/forgot-password`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({username})
+    });
+    const d = await r.json();
+    if (d.dev_password) {
+      document.getElementById('fp-dev').style.display = 'block';
+      document.getElementById('fp-dev').innerHTML =
+        `DEV MODE — Temp password: <strong style="font-family:monospace;">${d.dev_password}</strong><br>
+         <span style="font-size:.8rem;opacity:.8;">Login with this, then change it immediately.</span>`;
+    } else if (r.ok) {
+      showMsg('fp-ok', d.message || 'Temporary password sent to your registered contact.', 'ok-box');
+    } else {
+      showMsg('fp-err', d.error || 'Something went wrong.');
+    }
+  } catch(e) { showMsg('fp-err','Cannot reach server.'); }
+}
+
+// ── Register ──────────────────────────────────────────────────────────────────
+async function doRegister() {
+  hideAll('reg-err','reg-ok');
+  const name     = document.getElementById('r-name').value.trim();
+  const username = document.getElementById('r-user').value.trim();
+  const email    = document.getElementById('r-email').value.trim();
+  const phone    = document.getElementById('r-phone').value.trim().replace(/\s/g,'');
+  const password = document.getElementById('r-pass').value;
+
+  if (!name)     { showMsg('reg-err','Please enter your full name.'); return; }
+  if (!username) { showMsg('reg-err','Please choose a username.'); return; }
+  if (!email || !email.includes('@')) { showMsg('reg-err','Please enter a valid email address.'); return; }
+  if (!password || password.length < 6) { showMsg('reg-err','Password must be at least 6 characters.'); return; }
+
+  const btn = document.getElementById('reg-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>Creating account...';
+  try {
+    const r = await fetch(`${API}/api/auth/register`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name, username, email, phone, password})
+    });
+    const d = await r.json();
+    if (!r.ok) { showMsg('reg-err', d.error || 'Registration failed.'); return; }
+    showMsg('reg-ok', `Account created! Account number: ${d.account_no}`, 'ok-box');
+    setTimeout(() => showPage('login'), 2200);
+  } catch(e) { showMsg('reg-err','Cannot reach server. Make sure the API is running.'); }
+  finally { btn.disabled = false; btn.textContent = 'Create Account'; }
+}
+
+// ── Login step 1 ──────────────────────────────────────────────────────────────
+async function doLogin() {
+  hideAll('login-err');
+  const username = document.getElementById('l-user').value.trim();
+  const password = document.getElementById('l-pass').value;
+  if (!username || !password) { showMsg('login-err','Please enter both username and password.'); return; }
+
+  const btn = document.getElementById('login-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>Sending OTP...';
+  try {
+    const r = await fetch(`${API}/api/auth/login`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({username, password})
+    });
+    const d = await r.json();
+    if (!r.ok) { showMsg('login-err', d.error || 'Invalid credentials.'); return; }
+
+    tempToken = d.temp_token;
+
+    // Channel badge
+    const channel = d.otp_channel || 'email';
+    const channelWrap = document.getElementById('otp-channel-wrap');
+    if (channel === 'whatsapp') {
+      channelWrap.innerHTML = `<div class="otp-channel-badge">📱 Code sent to your WhatsApp</div>`;
+      document.getElementById('otp-sub-text').textContent = `Enter the 6-digit code sent to your WhatsApp.`;
+    } else {
+      channelWrap.innerHTML = '';
+      document.getElementById('otp-sub-text').textContent = `OTP sent to ${d.email_hint} — valid 10 minutes.`;
+    }
+
+    // Dev mode
+    const devBanner = document.getElementById('dev-banner');
+    if (d.dev_otp) {
+      devBanner.style.display = 'block';
+      devBanner.innerHTML = `⚠ DEV MODE — OTP: <strong style="font-size:1.25rem;font-family:monospace;letter-spacing:.3rem;">${d.dev_otp}</strong><br>
+        <span style="font-size:.78rem;opacity:.8;">In production this goes to ${d.email_hint}</span>`;
+      document.getElementById('otp-input').value = d.dev_otp;
+    } else {
+      devBanner.style.display = 'none';
+      document.getElementById('otp-input').value = '';
+    }
+    hideAll('otp-err');
+    showPage('otp');
+    startResendCooldown();
+  } catch(e) { showMsg('login-err','Cannot reach server.'); }
+  finally { btn.disabled = false; btn.textContent = 'Sign In'; }
+}
+
+// ── OTP verify ────────────────────────────────────────────────────────────────
+async function doVerifyOtp() {
+  hideAll('otp-err');
+  const otp = document.getElementById('otp-input').value.trim();
+  if (otp.length !== 6) { showMsg('otp-err','Enter the 6-digit code.'); return; }
+
+  const btn = document.getElementById('otp-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>Verifying...';
+  try {
+    const r = await fetch(`${API}/api/auth/verify-otp`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({temp_token: tempToken, otp})
+    });
+    const d = await r.json();
+    if (!r.ok) { showMsg('otp-err', d.error || 'Verification failed.'); return; }
+    token = d.token;
+    localStorage.setItem('bs_token', token);
+    await loadDashboard();
+    showPage('dashboard');
+  } catch(e) { showMsg('otp-err','Cannot reach server.'); }
+  finally { btn.disabled = false; btn.textContent = 'Verify & Sign In'; }
+}
+
+// ── Resend OTP ────────────────────────────────────────────────────────────────
+let resendTimer = null;
+function startResendCooldown() {
+  const btn = document.querySelector('[onclick="doResendOtp()"]') ||
+              document.getElementById('resend-btn');
+  if (!btn) return;
+  btn.disabled = true;
+  let remaining = 60;
+  btn.textContent = `Resend Code (${remaining}s)`;
+  if (resendTimer) clearInterval(resendTimer);
+  resendTimer = setInterval(() => {
+    remaining--;
+    if (remaining <= 0) {
+      clearInterval(resendTimer);
+      btn.disabled = false;
+      btn.textContent = 'Resend Code';
+    } else {
+      btn.textContent = `Resend Code (${remaining}s)`;
+    }
+  }, 1000);
+}
+
+async function doResendOtp() {
+  try {
+    const r = await fetch(`${API}/api/auth/resend-otp`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({temp_token: tempToken})
+    });
+    const d = await r.json();
+    if (d.dev_otp) {
+      const db = document.getElementById('dev-banner');
+      db.style.display = 'block';
+      db.innerHTML = `⚠ New OTP: <strong style="font-family:monospace;letter-spacing:.3rem;">${d.dev_otp}</strong>`;
+      document.getElementById('otp-input').value = d.dev_otp;
+    } else {
+      toast('New code sent!');
+    }
+    startResendCooldown();
+  } catch(e) { toast('Failed to resend code.','fail'); }
+}
+
+// ── Logout ────────────────────────────────────────────────────────────────────
+async function doLogout() {
+  try { await fetch(`${API}/api/auth/logout`,{method:'POST',headers:{'Authorization':'Bearer '+token}}); } catch(e) {}
+  token = '';
+  localStorage.removeItem('bs_token');
+  if (spendChart) { spendChart.destroy(); spendChart = null; }
+  showPage('home');
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const r = await fetch(`${API}/api/dashboard`, {headers:{'Authorization':'Bearer '+token}});
+    if (!r.ok) { doLogout(); return; }
+    const d = await r.json();
+
+    document.getElementById('d-name').textContent    = d.name;
+    document.getElementById('d-avatar').textContent  = d.name[0].toUpperCase();
+    document.getElementById('d-balance').textContent = `₹${d.balance.toLocaleString('en-IN')}`;
+    document.getElementById('d-acc').textContent     = `Acc: ${d.account_no}`;
+    document.getElementById('d-monthly').textContent = `₹${d.monthly_spending.toLocaleString('en-IN')}`;
+    document.getElementById('d-txn-count').textContent = d.transactions.length;
+    document.getElementById('t-balance').textContent = `₹${d.balance.toLocaleString('en-IN')}`;
+    document.getElementById('sb-name').textContent   = d.name;
+    document.getElementById('sb-acc').textContent    = `Acc: ${d.account_no}`;
+
+    // Transaction list
+    const tl = document.getElementById('txn-list');
+    if (!d.transactions.length) {
+      tl.innerHTML = '<div class="empty-state">No transactions yet. Make your first transfer!</div>';
+    } else {
+      tl.innerHTML = d.transactions.map(t => {
+        const out = t.from_account === d.account_no;
+        const who = out ? t.to_name : t.from_name;
+        const dt  = new Date(t.created_at).toLocaleString('en-IN',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+        return `<div class="txn-row">
+          <div class="txn-dot ${out?'out':'in'}">${out?'OUT':'IN'}</div>
+          <div class="txn-info">
+            <div class="txn-name">${who}</div>
+            <div class="txn-date">${dt}</div>
+          </div>
+          <div class="txn-amount ${out?'out':'in'}">${out?'−':'+'} ₹${t.amount.toLocaleString('en-IN')}</div>
+        </div>`;
+      }).join('');
+    }
+
+    // Chart
+    const rev    = [...d.transactions].reverse();
+    const labels = rev.map(t => new Date(t.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'}));
+    const amounts= rev.map(t => t.from_account === d.account_no ? t.amount : 0);
+    const ctx    = document.getElementById('spending-chart');
+    if (spendChart) spendChart.destroy();
+    spendChart = new Chart(ctx, {
+      type:'line',
+      data:{
+        labels,
+        datasets:[{
+          label:'Spending',data:amounts,
+          borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.1)',
+          borderWidth:2,pointBackgroundColor:'#2563eb',
+          pointRadius:4,fill:true,tension:.4
+        }]
+      },
+      options:{
+        responsive:true,maintainAspectRatio:true,
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`₹${c.parsed.y.toLocaleString('en-IN')}`}}},
+        scales:{
+          x:{ticks:{color:'#94a3b8',font:{size:11}},grid:{color:'rgba(255,255,255,.03)'}},
+          y:{ticks:{color:'#94a3b8',callback:v=>'₹'+Number(v).toLocaleString('en-IN')},grid:{color:'rgba(255,255,255,.03)'}}
+        }
+      }
+    });
+  } catch(e) { console.error('Dashboard load error:',e); }
+}
+
+// ── Transfer ──────────────────────────────────────────────────────────────────
+async function doTransfer() {
+  hideAll('t-err','t-ok');
+  const to_account = document.getElementById('t-acc').value.trim();
+  const amount     = parseFloat(document.getElementById('t-amt').value);
+
+  if (!to_account || to_account.length < 6) { showMsg('t-err','Enter a valid account number.'); return; }
+  if (!amount || amount <= 0)               { showMsg('t-err','Enter a valid amount.'); return; }
+
+  const btn = document.getElementById('t-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>Sending...';
+  try {
+    const r = await fetch(`${API}/api/transfer`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+      body: JSON.stringify({to_account,amount})
+    });
+    const d = await r.json();
+    if (!r.ok) { showMsg('t-err', d.error || 'Transfer failed.'); return; }
+    showMsg('t-ok', `₹${amount.toLocaleString('en-IN')} sent successfully!`, 'ok-box');
+    document.getElementById('t-acc').value = '';
+    document.getElementById('t-amt').value = '';
+    setTimeout(async () => { await loadDashboard(); showSection('overview'); }, 1200);
+  } catch(e) { showMsg('t-err','Cannot reach server.'); }
+  finally { btn.disabled = false; btn.textContent = 'Send Money →'; }
+}
+
+// ── Admin Portal (leads to honeypot site) ─────────────────────────────────────
+function goToAdminPortal() {
+  window.open('../honeypot_site/index.html', '_blank');
+}
+
+// ── Auto-login ────────────────────────────────────────────────────────────────
+token = localStorage.getItem('bs_token') || '';
+if (token) loadDashboard().then(() => showPage('dashboard'));
+</script>
+</body>
+</html>

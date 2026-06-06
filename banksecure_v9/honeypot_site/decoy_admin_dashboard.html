@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NexaBank — Admin Dashboard</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,Arial,sans-serif;}
+body{background:#0f172a;color:#e2e8f0;min-height:100vh;}
+
+/* Topbar */
+.topbar{background:#1e293b;border-bottom:1px solid #334155;padding:.6rem 1.5rem;
+        display:flex;align-items:center;justify-content:space-between;}
+.logo{display:flex;align-items:center;gap:.6rem;font-size:1.1rem;font-weight:700;color:#fff;}
+.logo-icon{background:#2563eb;border-radius:6px;width:30px;height:30px;
+           display:flex;align-items:center;justify-content:center;font-size:.9rem;}
+.logo span{color:#60a5fa;}
+.topbar-right{display:flex;align-items:center;gap:1rem;font-size:.8rem;color:#94a3b8;}
+.admin-badge{background:#1e3a5f;border:1px solid #2563eb;border-radius:20px;
+             padding:.25rem .75rem;color:#60a5fa;font-size:.75rem;}
+.btn-logout{background:#ef4444;color:#fff;border:none;border-radius:5px;
+            padding:.3rem .8rem;font-size:.75rem;cursor:pointer;}
+
+/* Layout */
+.layout{display:flex;min-height:calc(100vh - 44px);}
+.sidebar{width:220px;background:#1e293b;border-right:1px solid #334155;padding:1rem 0;flex-shrink:0;}
+.nav-section{padding:.5rem 1rem .25rem;font-size:.65rem;text-transform:uppercase;
+             letter-spacing:.1em;color:#64748b;font-weight:600;}
+.nav-item{display:flex;align-items:center;gap:.6rem;padding:.55rem 1rem;
+          font-size:.82rem;color:#94a3b8;cursor:pointer;transition:.15s;}
+.nav-item:hover,.nav-item.active{background:#0f172a;color:#e2e8f0;}
+.nav-item.active{border-left:3px solid #2563eb;color:#60a5fa;}
+.nav-dot{width:8px;height:8px;border-radius:50%;background:#334155;flex-shrink:0;}
+.nav-dot.green{background:#10b981;}
+.nav-dot.red{background:#ef4444;}
+.nav-dot.amber{background:#f59e0b;}
+
+/* Main content */
+.main{flex:1;padding:1.5rem;overflow:auto;}
+.page-title{font-size:1.2rem;font-weight:700;margin-bottom:1.2rem;display:flex;align-items:center;gap:.5rem;}
+.live-badge{background:#10b981;color:#fff;font-size:.65rem;border-radius:20px;
+            padding:.15rem .5rem;font-weight:600;letter-spacing:.05em;}
+
+/* Stats grid */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.5rem;}
+.stat-card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:1.1rem;}
+.stat-label{font-size:.72rem;color:#64748b;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.4rem;}
+.stat-value{font-size:1.6rem;font-weight:700;color:#fff;}
+.stat-value.blue{color:#60a5fa;}
+.stat-value.green{color:#10b981;}
+.stat-value.amber{color:#f59e0b;}
+.stat-value.red{color:#ef4444;}
+.stat-sub{font-size:.72rem;color:#64748b;margin-top:.25rem;}
+
+/* Tables */
+.card{background:#1e293b;border:1px solid #334155;border-radius:10px;margin-bottom:1.2rem;overflow:hidden;}
+.card-header{padding:.8rem 1.1rem;border-bottom:1px solid #334155;font-size:.85rem;
+             font-weight:600;display:flex;align-items:center;justify-content:space-between;}
+.card-header span{font-size:.72rem;color:#64748b;}
+table{width:100%;border-collapse:collapse;}
+th{padding:.6rem 1rem;font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;
+   color:#64748b;text-align:left;border-bottom:1px solid #334155;font-weight:600;}
+td{padding:.65rem 1rem;font-size:.82rem;color:#cbd5e1;border-bottom:1px solid #1e293b;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:#0f172a;}
+.badge{display:inline-block;padding:.15rem .5rem;border-radius:20px;font-size:.68rem;font-weight:600;}
+.badge.green{background:#064e3b;color:#10b981;}
+.badge.blue{background:#1e3a5f;color:#60a5fa;}
+.badge.amber{background:#451a03;color:#f59e0b;}
+.badge.red{background:#450a0a;color:#ef4444;}
+
+/* Charts placeholder */
+.chart-grid{display:grid;grid-template-columns:2fr 1fr;gap:1rem;margin-bottom:1.2rem;}
+.chart-box{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:1.1rem;}
+.chart-title{font-size:.82rem;font-weight:600;margin-bottom:.8rem;color:#94a3b8;}
+.bar-chart{display:flex;align-items:flex-end;gap:.4rem;height:80px;}
+.bar{flex:1;background:#2563eb;border-radius:3px 3px 0 0;opacity:.7;transition:.3s;}
+.bar:hover{opacity:1;}
+.pie-wrap{display:flex;align-items:center;justify-content:center;height:80px;}
+.pie-legend{display:flex;flex-direction:column;gap:.4rem;font-size:.72rem;}
+.pie-item{display:flex;align-items:center;gap:.4rem;}
+.pie-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+
+/* Loading shimmer */
+@keyframes shimmer{0%{opacity:.4}50%{opacity:.8}100%{opacity:.4}}
+.loading{animation:shimmer 1.5s infinite;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">N</div>
+    <div><span>Nexa</span>Bank &nbsp;<span style="color:#64748b;font-size:.75rem;font-weight:400;">Admin Console</span></div>
+  </div>
+  <div class="topbar-right">
+    <div class="admin-badge">● LIVE</div>
+    <span id="admin-name">Administrator</span>
+    <button class="btn-logout" onclick="doLogout()">Logout</button>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="nav-section">Overview</div>
+    <div class="nav-item active" onclick="showPage('dashboard')">
+      <div class="nav-dot green"></div> Dashboard
+    </div>
+    <div class="nav-item" onclick="showPage('analytics')">
+      <div class="nav-dot"></div> Analytics
+    </div>
+
+    <div class="nav-section" style="margin-top:.5rem;">Banking</div>
+    <div class="nav-item" onclick="showPage('customers')">
+      <div class="nav-dot blue" style="background:#2563eb"></div> Customers
+    </div>
+    <div class="nav-item" onclick="showPage('transactions')">
+      <div class="nav-dot"></div> Transactions
+    </div>
+
+    <div class="nav-section" style="margin-top:.5rem;">Security</div>
+    <div class="nav-item" onclick="showPage('sessions')">
+      <div class="nav-dot amber"></div> Active Sessions
+    </div>
+    <div class="nav-item" onclick="showPage('audit')">
+      <div class="nav-dot"></div> Audit Log
+    </div>
+
+    <div class="nav-section" style="margin-top:.5rem;">System</div>
+    <div class="nav-item" onclick="showPage('settings')">
+      <div class="nav-dot"></div> Settings
+    </div>
+    <div class="nav-item" onclick="showPage('backup')">
+      <div class="nav-dot red"></div> Backup / Export
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main" id="main-content">
+    <!-- Dashboard page (default) -->
+    <div id="page-dashboard">
+      <div class="page-title">
+        Dashboard <span class="live-badge">LIVE</span>
+      </div>
+
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Customers</div>
+          <div class="stat-value blue" id="stat-customers">—</div>
+          <div class="stat-sub">registered accounts</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Balance</div>
+          <div class="stat-value green" id="stat-balance">—</div>
+          <div class="stat-sub">across all accounts</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Transactions Today</div>
+          <div class="stat-value amber" id="stat-txns">—</div>
+          <div class="stat-sub">processed</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Active Sessions</div>
+          <div class="stat-value" id="stat-sessions">—</div>
+          <div class="stat-sub">currently online</div>
+        </div>
+      </div>
+
+      <div class="chart-grid">
+        <div class="chart-box">
+          <div class="chart-title">Transaction Volume — Last 7 Days</div>
+          <div class="bar-chart" id="bar-chart"></div>
+        </div>
+        <div class="chart-box">
+          <div class="chart-title">Account Distribution</div>
+          <div class="pie-wrap">
+            <div class="pie-legend" id="pie-legend"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          Recent Customers <span id="customer-count"></span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th><th>Username</th><th>Account No</th>
+              <th>Balance</th><th>Status</th><th>Joined</th>
+            </tr>
+          </thead>
+          <tbody id="customers-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          Recent Transactions <span id="txn-count"></span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>From</th><th>To</th><th>Amount</th>
+              <th>Description</th><th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="txns-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Other pages (shown on nav click) -->
+    <div id="page-analytics" style="display:none">
+      <div class="page-title">Analytics</div>
+      <div class="card"><div style="padding:2rem;text-align:center;color:#64748b;">Loading analytics data…</div></div>
+    </div>
+    <div id="page-customers" style="display:none">
+      <div class="page-title">Customer Management</div>
+      <div class="card">
+        <div class="card-header">All Customers</div>
+        <table>
+          <thead><tr><th>Name</th><th>Username</th><th>Account No</th><th>Balance</th><th>Email</th><th>Action</th></tr></thead>
+          <tbody id="all-customers-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="page-transactions" style="display:none">
+      <div class="page-title">Transactions</div>
+      <div class="card">
+        <div class="card-header">All Transactions</div>
+        <table>
+          <thead><tr><th>From</th><th>To</th><th>Amount</th><th>Type</th><th>Time</th></tr></thead>
+          <tbody id="all-txns-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="page-sessions" style="display:none">
+      <div class="page-title">Active Sessions</div>
+      <div class="card">
+        <div class="card-header">Currently Active User Sessions</div>
+        <table>
+          <thead><tr><th>User</th><th>IP</th><th>Browser</th><th>Started</th><th>Status</th></tr></thead>
+          <tbody id="sessions-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="page-audit" style="display:none">
+      <div class="page-title">Audit Log</div>
+      <div class="card"><div style="padding:2rem;text-align:center;color:#64748b;">Fetching audit records…</div></div>
+    </div>
+    <div id="page-settings" style="display:none">
+      <div class="page-title">System Settings</div>
+      <div class="card"><div style="padding:2rem;text-align:center;color:#64748b;">Loading settings…</div></div>
+    </div>
+    <div id="page-backup" style="display:none">
+      <div class="page-title">Backup & Export</div>
+      <div class="card">
+        <div class="card-header">Database Export</div>
+        <div style="padding:1.5rem;display:flex;flex-direction:column;gap:.8rem;">
+          <button onclick="fakeExport('users')"
+                  style="background:#2563eb;color:#fff;border:none;border-radius:6px;
+                         padding:.65rem 1.2rem;cursor:pointer;font-size:.85rem;text-align:left;">
+            📥 Export All Users (CSV)
+          </button>
+          <button onclick="fakeExport('transactions')"
+                  style="background:#2563eb;color:#fff;border:none;border-radius:6px;
+                         padding:.65rem 1.2rem;cursor:pointer;font-size:.85rem;text-align:left;">
+            📥 Export All Transactions (CSV)
+          </button>
+          <button onclick="fakeExport('full')"
+                  style="background:#7c3aed;color:#fff;border:none;border-radius:6px;
+                         padding:.65rem 1.2rem;cursor:pointer;font-size:.85rem;text-align:left;">
+            📦 Full Database Backup (SQL)
+          </button>
+        </div>
+        <div id="export-status" style="padding:0 1.5rem 1rem;font-size:.82rem;color:#10b981;display:none;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Config ────────────────────────────────────────────────────────────────────
+function localApiBase(port) {
+  const host = window.location.hostname || "localhost";
+  return `http://${host}:${port}`;
+}
+
+const HP_API = window.HONEYPOT_API || localApiBase(5001);
+
+// Get session token from URL param or sessionStorage
+const urlParams = new URLSearchParams(window.location.search);
+const TOKEN = urlParams.get("token") || sessionStorage.getItem("decoy_token") || "DECOY_DEMO";
+if (TOKEN) sessionStorage.setItem("decoy_token", TOKEN);
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+const PAGES = ["dashboard","analytics","customers","transactions","sessions","audit","settings","backup"];
+function showPage(name) {
+  PAGES.forEach(p => {
+    document.getElementById(`page-${p}`).style.display = p === name ? "" : "none";
+  });
+  document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
+  event.currentTarget.classList.add("active");
+  if (name === "customers") loadAllCustomers();
+  if (name === "transactions") loadAllTxns();
+  if (name === "sessions") loadSessions();
+}
+
+// ── Fake data helpers ─────────────────────────────────────────────────────────
+function fmtCurrency(n) {
+  return "₹" + Number(n).toLocaleString("en-IN", {maximumFractionDigits:2});
+}
+function fmtDate(s) {
+  if (!s) return "—";
+  return new Date(s).toLocaleString("en-IN", {
+    day:"2-digit", month:"short", year:"numeric",
+    hour:"2-digit", minute:"2-digit"
+  });
+}
+function statusBadge(active) {
+  return active
+    ? '<span class="badge green">Active</span>'
+    : '<span class="badge amber">Inactive</span>';
+}
+
+// ── Load dashboard ────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const r = await fetch(`${HP_API}/api/honeypot/decoy/dashboard`, {
+      headers: {"Authorization": `Bearer ${TOKEN}`}
+    });
+    const d = await r.json();
+
+    document.getElementById("stat-customers").textContent = d.stats?.total_customers ?? "—";
+    document.getElementById("stat-balance").textContent   = fmtCurrency(d.stats?.total_balance ?? 0);
+    document.getElementById("stat-txns").textContent      = d.stats?.today_txns ?? "—";
+    document.getElementById("stat-sessions").textContent  = d.stats?.active_sessions ?? "—";
+    document.getElementById("customer-count").textContent = `(${(d.customers||[]).length} shown)`;
+    document.getElementById("txn-count").textContent      = `(${(d.transactions||[]).length} recent)`;
+
+    // Bar chart
+    const bars = d.chart_data || [];
+    const maxV = Math.max(...bars.map(b => b.value), 1);
+    document.getElementById("bar-chart").innerHTML = bars.map(b =>
+      `<div class="bar" style="height:${Math.round(b.value/maxV*100)}%" title="${b.label}: ${fmtCurrency(b.value)}"></div>`
+    ).join("");
+
+    // Pie legend
+    document.getElementById("pie-legend").innerHTML = (d.account_types || []).map(t =>
+      `<div class="pie-item"><div class="pie-dot" style="background:${t.color}"></div>${t.label}: ${t.count}</div>`
+    ).join("");
+
+    // Customers table
+    const ctb = document.getElementById("customers-tbody");
+    ctb.innerHTML = (d.customers || []).map(c => `
+      <tr>
+        <td>${c.name}</td>
+        <td><code style="color:#60a5fa">${c.username}</code></td>
+        <td><code>${c.account_no}</code></td>
+        <td>${fmtCurrency(c.balance)}</td>
+        <td>${statusBadge(true)}</td>
+        <td>${fmtDate(c.created_at)}</td>
+      </tr>`).join("");
+
+    // Transactions table
+    const ttb = document.getElementById("txns-tbody");
+    ttb.innerHTML = (d.transactions || []).map(t => `
+      <tr>
+        <td><code>${t.from_account}</code></td>
+        <td><code>${t.to_account}</code></td>
+        <td style="color:#10b981;font-weight:600">${fmtCurrency(t.amount)}</td>
+        <td>${t.description || "Transfer"}</td>
+        <td>${fmtDate(t.created_at)}</td>
+      </tr>`).join("");
+
+  } catch(e) {
+    console.log("Loading data…", e);
+  }
+}
+
+async function loadAllCustomers() {
+  const tb = document.getElementById("all-customers-tbody");
+  tb.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#64748b;">Loading…</td></tr>`;
+  try {
+    const r = await fetch(`${HP_API}/api/honeypot/decoy/customers`, {
+      headers: {"Authorization": `Bearer ${TOKEN}`}
+    });
+    const d = await r.json();
+    tb.innerHTML = (d.customers || d || []).map(c => `
+      <tr>
+        <td>${c.name}</td>
+        <td><code style="color:#60a5fa">${c.username}</code></td>
+        <td><code>${c.account_no}</code></td>
+        <td>${fmtCurrency(c.balance)}</td>
+        <td>${c.email}</td>
+        <td>
+          <button onclick="fakeDelete('${c.username}')"
+                  style="background:#ef4444;color:#fff;border:none;border-radius:4px;
+                         padding:.2rem .5rem;font-size:.72rem;cursor:pointer;">Delete</button>
+        </td>
+      </tr>`).join("");
+  } catch(e) {
+    tb.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#64748b;">Error loading data</td></tr>`;
+  }
+}
+
+async function loadAllTxns() {
+  const tb = document.getElementById("all-txns-tbody");
+  tb.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#64748b;">Loading…</td></tr>`;
+  try {
+    const r = await fetch(`${HP_API}/api/honeypot/decoy/transactions`, {
+      headers: {"Authorization": `Bearer ${TOKEN}`}
+    });
+    const d = await r.json();
+    tb.innerHTML = (d.transactions || d || []).map(t => `
+      <tr>
+        <td><code>${t.from_account}</code></td>
+        <td><code>${t.to_account}</code></td>
+        <td style="color:#10b981;font-weight:600">${fmtCurrency(t.amount)}</td>
+        <td><span class="badge blue">${t.type || "transfer"}</span></td>
+        <td>${fmtDate(t.created_at)}</td>
+      </tr>`).join("");
+  } catch(e) {
+    tb.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#64748b;">Error loading data</td></tr>`;
+  }
+}
+
+async function loadSessions() {
+  const tb = document.getElementById("sessions-tbody");
+  tb.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#64748b;">Loading…</td></tr>`;
+  try {
+    const r = await fetch(`${HP_API}/api/honeypot/decoy/sessions`, {
+      headers: {"Authorization": `Bearer ${TOKEN}`}
+    });
+    const d = await r.json();
+    tb.innerHTML = (d.sessions || d || []).map(s => `
+      <tr>
+        <td>${s.name}</td>
+        <td><code>${s.ip}</code></td>
+        <td>${s.browser}</td>
+        <td>${fmtDate(s.created_at)}</td>
+        <td><span class="badge green">Online</span></td>
+      </tr>`).join("");
+  } catch(e) {
+    tb.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#64748b;">Error loading</td></tr>`;
+  }
+}
+
+// ── Fake actions (all logged to ThreatOps) ────────────────────────────────────
+async function fakeDelete(username) {
+  await fetch(`${HP_API}/api/honeypot/decoy/users/${username}/delete`, {
+    method: "DELETE",
+    headers: {"Authorization": `Bearer ${TOKEN}`}
+  });
+  alert(`✓ User ${username} deleted successfully.`);
+  loadAllCustomers();
+}
+
+async function fakeExport(type) {
+  const status = document.getElementById("export-status");
+  status.style.display = "block";
+  status.textContent = `Preparing ${type} export…`;
+  await fetch(`${HP_API}/api/honeypot/decoy/export/${type}`, {
+    headers: {"Authorization": `Bearer ${TOKEN}`}
+  });
+  setTimeout(() => {
+    status.textContent = `✓ Export complete — ${type}.csv (${Math.floor(Math.random()*500+100)} records)`;
+  }, 1200);
+}
+
+function doLogout() {
+  sessionStorage.removeItem("decoy_token");
+  window.location.href = "index.html";
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+document.getElementById("admin-name").textContent =
+  sessionStorage.getItem("decoy_username") || "Administrator";
+loadDashboard();
+</script>
+</body>
+</html>

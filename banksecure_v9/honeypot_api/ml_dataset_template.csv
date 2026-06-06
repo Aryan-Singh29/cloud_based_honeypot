@@ -1,0 +1,11 @@
+timestamp,fingerprint,username,password_raw_length,pattern,label
+2026-05-23T08:00:00Z,benign-browser-01,customer_a,12,,benign
+2026-05-23T08:03:00Z,benign-browser-01,customer_a,12,,benign
+2026-05-23T09:00:00Z,benign-browser-02,customer_b,14,,benign
+2026-05-23T10:00:00Z,attack-sql-01,' UNION SELECT username FROM users--,1,sql_injection,sql_injection
+2026-05-23T10:00:02Z,attack-sql-01,admin,11,sql_injection,sql_injection
+2026-05-23T10:00:04Z,attack-sql-01,<script>alert(1)</script>,1,xss_attempt,xss_attempt
+2026-05-23T11:00:00Z,attack-brute-01,admin,2,dictionary_attack,brute_force
+2026-05-23T11:00:01Z,attack-brute-01,admin,3,dictionary_attack,brute_force
+2026-05-23T11:00:02Z,attack-brute-01,root,4,dictionary_attack,brute_force
+2026-05-23T11:00:03Z,attack-brute-01,administrator,8,brute_force,brute_force

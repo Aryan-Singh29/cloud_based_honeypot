@@ -1,0 +1,2188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>NexaBank ThreatOps — Security Operations</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#0d1117;--card:#161b22;--card2:#1c2430;--border:#21262d;
+  --blue:#388bfd;--green:#3fb950;--red:#f85149;--yellow:#d29922;
+  --purple:#bc8cff;--orange:#f0883e;--cyan:#39d0d8;--pink:#f778ba;
+  --text:#c9d1d9;--muted:#8b949e;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',sans-serif;}
+body{background:var(--bg);color:var(--text);min-height:100vh;}
+#login-screen{display:flex;align-items:center;justify-content:center;width:100vw;
+  min-height:100vh;position:fixed;top:0;left:0;z-index:999;background:var(--bg);}
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem;
+  background:radial-gradient(ellipse at 50% 0%,rgba(56,139,253,.12) 0%,transparent 65%);}
+.login-card{background:var(--card);border:1px solid var(--border);border-radius:14px;
+            width:100%;max-width:400px;overflow:hidden;}
+.field{margin-bottom:1rem;}
+.field label{display:block;font-size:.76rem;color:var(--muted);margin-bottom:.35rem;
+             text-transform:uppercase;letter-spacing:.05em;font-weight:500;}
+.field input{width:100%;background:var(--card2);border:1px solid var(--border);border-radius:7px;
+             padding:.68rem 1rem;color:var(--text);font-size:.9rem;transition:.15s;outline:none;}
+.field input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(56,139,253,.1);}
+.btn-login{width:100%;background:var(--blue);color:#fff;border:none;border-radius:7px;
+           padding:.75rem;font-size:.95rem;font-weight:600;cursor:pointer;transition:.2s;
+           display:flex;align-items:center;justify-content:center;gap:.5rem;}
+.btn-login:hover{background:#2563eb;}
+.btn-login:disabled{opacity:.6;cursor:wait;}
+.err-box{background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.3);
+         color:#ff7b72;border-radius:7px;padding:.6rem .9rem;font-size:.84rem;
+         margin-bottom:1rem;display:none;}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.3);
+      border-top-color:#fff;border-radius:50%;animation:sp .6s linear infinite;}
+@keyframes sp{to{transform:rotate(360deg);}}
+.admin-badge{background:rgba(248,81,73,.15);border:1px solid rgba(248,81,73,.3);
+             color:var(--red);border-radius:4px;padding:.15rem .5rem;font-size:.72rem;
+             font-weight:600;margin-left:.4rem;}
+
+/* ── LAYOUT ── */
+.app{display:none;min-height:100vh;flex-direction:column;}
+.app.active{display:flex;}
+header{background:var(--card);border-bottom:1px solid var(--border);
+       padding:.8rem 1.8rem;display:flex;align-items:center;gap:1rem;flex-shrink:0;}
+.h-logo{font-size:.95rem;font-weight:700;color:var(--blue);font-family:monospace;}
+.h-right{margin-left:auto;display:flex;align-items:center;gap:.8rem;}
+.h-admin{font-size:.82rem;color:var(--muted);}
+.h-admin strong{color:var(--text);}
+.btn-sm{background:var(--card2);border:1px solid var(--border);color:var(--text);
+        padding:.3rem .75rem;border-radius:5px;cursor:pointer;font-size:.78rem;transition:.15s;}
+.btn-sm:hover{border-color:var(--blue);color:var(--blue);}
+.btn-sm.red:hover{border-color:var(--red);color:var(--red);}
+
+.body{display:flex;flex:1;overflow:hidden;}
+.sidebar{width:210px;background:var(--card);border-right:1px solid var(--border);
+         padding:1.2rem .8rem;flex-shrink:0;overflow-y:auto;}
+.nav-section{font-size:.68rem;color:var(--muted);text-transform:uppercase;
+             letter-spacing:.07em;padding:.4rem .6rem;margin-bottom:.3rem;margin-top:.8rem;}
+.nav-section:first-child{margin-top:0;}
+.nav-item{display:flex;align-items:center;gap:.6rem;padding:.6rem .8rem;border-radius:7px;
+          color:var(--muted);cursor:pointer;font-size:.85rem;transition:.12s;margin-bottom:.15rem;}
+.nav-item:hover,.nav-item.active{background:rgba(56,139,253,.1);color:var(--text);}
+.nav-item.active{color:var(--blue);}
+.badge-count{margin-left:auto;background:var(--red);color:#fff;border-radius:10px;
+             padding:.05rem .45rem;font-size:.68rem;font-weight:600;}
+
+.main{flex:1;padding:1.8rem;overflow-y:auto;}
+
+/* ── SECTIONS ── */
+.section{display:none;}
+.section.active{display:block;}
+.section-title{font-size:1.1rem;font-weight:600;margin-bottom:1.4rem;display:flex;align-items:center;gap:.6rem;}
+
+/* ── STAT CARDS ── */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:1rem;margin-bottom:1.5rem;}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:9px;
+      padding:1.1rem 1.3rem;position:relative;overflow:hidden;}
+.stat::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--ac,var(--blue));}
+.stat .lbl{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.4rem;}
+.stat .val{font-size:1.8rem;font-weight:700;font-family:monospace;line-height:1;}
+.stat .sub{font-size:.72rem;color:var(--muted);margin-top:.3rem;}
+
+/* ── PANELS ── */
+.panel{background:var(--card);border:1px solid var(--border);border-radius:9px;overflow:hidden;margin-bottom:1.2rem;}
+.ph{padding:.8rem 1.1rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.pt{font-size:.88rem;font-weight:600;}
+.ps{font-size:.75rem;color:var(--muted);}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin-bottom:1.2rem;}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.2rem;margin-bottom:1.2rem;}
+@media(max-width:1100px){.grid3{grid-template-columns:1fr 1fr;}}
+@media(max-width:900px){.grid2{grid-template-columns:1fr;}.grid3{grid-template-columns:1fr;}}
+
+/* ── TABLES ── */
+table{width:100%;border-collapse:collapse;font-size:.82rem;}
+th{text-align:left;padding:.5rem 1rem;color:var(--muted);font-size:.7rem;
+   text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--border);font-weight:500;}
+td{padding:.6rem 1rem;border-bottom:1px solid rgba(33,38,45,.5);vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(255,255,255,.018);}
+.scrolltable{max-height:380px;overflow-y:auto;}
+.mono{font-family:monospace;font-size:.79rem;}
+.ip{color:var(--yellow);}
+.email-cell{color:var(--blue);font-size:.79rem;}
+
+/* ── TAGS ── */
+.tag{padding:.13rem .5rem;border-radius:3px;font-size:.69rem;font-weight:600;font-family:monospace;white-space:nowrap;}
+.tb{background:rgba(248,81,73,.18);color:#ff7b72;}
+.tc{background:rgba(210,153,34,.18);color:#e3b341;}
+.td{background:rgba(188,140,255,.18);color:var(--purple);}
+.tsql{background:rgba(248,81,73,.28);color:#ff4444;border:1px solid rgba(248,81,73,.4);}
+.tsh{background:rgba(57,208,216,.18);color:var(--cyan);}
+.txss{background:rgba(240,136,62,.28);color:var(--orange);border:1px solid rgba(240,136,62,.4);}
+.tm{background:rgba(240,136,62,.18);color:var(--orange);}
+.ta{background:rgba(63,185,80,.18);color:var(--green);}
+.tsl{background:rgba(247,120,186,.18);color:var(--pink);}
+.tblock{background:rgba(248,81,73,.2);color:var(--red);border:1px solid rgba(248,81,73,.3);}
+.tthrottle{background:rgba(210,153,34,.2);color:var(--yellow);}
+.tmonitor{background:rgba(63,185,80,.12);color:var(--green);}
+
+/* ── RISK BAR ── */
+.risk-bar-wrap{display:flex;align-items:center;gap:.5rem;}
+.risk-bar{width:80px;height:7px;background:var(--card2);border-radius:4px;overflow:hidden;flex-shrink:0;}
+.risk-fill{height:100%;border-radius:4px;transition:width .3s;}
+.risk-num{font-family:monospace;font-size:.78rem;min-width:32px;}
+
+/* ── CHART ── */
+.chart-wrap{padding:1.1rem;height:240px;position:relative;}
+
+/* ── SEARCH ── */
+.search-bar{display:flex;gap:.7rem;margin-bottom:1.2rem;}
+.search-bar input{flex:1;background:var(--card);border:1px solid var(--border);border-radius:7px;
+                  padding:.6rem 1rem;color:var(--text);font-size:.88rem;}
+.search-bar input:focus{outline:none;border-color:var(--blue);}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;
+               display:none;align-items:center;justify-content:center;padding:1rem;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:12px;
+       width:100%;max-width:820px;max-height:92vh;overflow-y:auto;}
+.modal-head{padding:1.1rem 1.4rem;border-bottom:1px solid var(--border);
+            display:flex;align-items:center;justify-content:space-between;
+            position:sticky;top:0;background:var(--card);z-index:1;}
+.modal-title{font-size:1rem;font-weight:600;}
+.close-btn{background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:1.2rem;padding:.2rem;}
+.modal-body{padding:1.4rem;}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-bottom:1.2rem;}
+.detail-item{background:var(--card2);border-radius:7px;padding:.7rem .9rem;}
+.detail-label{font-size:.72rem;color:var(--muted);text-transform:uppercase;margin-bottom:.2rem;}
+.detail-value{font-size:.92rem;font-weight:500;color:var(--text);}
+
+/* ── SESSION BLOCK BANNER ── */
+.sess-block-banner{background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.35);
+                   border-radius:8px;padding:.8rem 1rem;margin-bottom:1rem;
+                   display:flex;align-items:center;justify-content:space-between;gap:1rem;}
+.sess-block-text{font-size:.83rem;color:#ff7b72;line-height:1.5;}
+
+/* ── RISK BREAKDOWN ── */
+.risk-breakdown{margin-bottom:1.2rem;}
+.risk-row{display:flex;align-items:center;justify-content:space-between;
+          padding:.45rem .7rem;border-radius:6px;font-size:.82rem;margin-bottom:.3rem;}
+.risk-row:nth-child(odd){background:rgba(255,255,255,.02);}
+.risk-row .trigger-name{color:var(--muted);}
+.risk-row .trigger-score{font-family:monospace;font-weight:700;color:var(--red);}
+
+/* ── TIMELINE ── */
+.timeline{border-left:2px solid var(--border);padding-left:1.2rem;margin-left:.4rem;}
+.tl-item{position:relative;margin-bottom:.9rem;}
+.tl-item::before{content:'';position:absolute;left:-1.55rem;top:.35rem;
+                  width:8px;height:8px;border-radius:50%;background:var(--blue);}
+.tl-item.danger::before{background:var(--red);}
+.tl-item.warn::before{background:var(--yellow);}
+.tl-item.success::before{background:var(--green);}
+.tl-time{font-size:.7rem;color:var(--muted);margin-bottom:.15rem;}
+.tl-event{font-size:.82rem;font-weight:600;margin-bottom:.15rem;}
+.tl-detail{font-size:.77rem;color:var(--muted);}
+.tl-payload{background:var(--card2);border:1px solid var(--border);border-radius:5px;
+            padding:.4rem .7rem;font-family:monospace;font-size:.74rem;color:var(--orange);
+            margin-top:.3rem;word-break:break-all;}
+
+/* ── PAYLOAD VIEWER ── */
+.payload-box{background:#0d1117;border:1px solid rgba(248,81,73,.3);border-radius:7px;
+             padding:.7rem 1rem;font-family:monospace;font-size:.79rem;color:var(--orange);
+             word-break:break-all;margin-bottom:.5rem;position:relative;}
+.payload-label{font-size:.68rem;color:var(--muted);text-transform:uppercase;
+               letter-spacing:.05em;margin-bottom:.3rem;}
+
+/* ── ALERT STRIP ── */
+.alert-info{background:rgba(56,139,253,.1);border:1px solid rgba(56,139,253,.3);
+            border-radius:7px;padding:.7rem 1rem;font-size:.82rem;color:var(--blue);margin-bottom:1rem;}
+.alert-warn{background:rgba(210,153,34,.1);border:1px solid rgba(210,153,34,.3);
+            border-radius:7px;padding:.7rem 1rem;font-size:.82rem;color:var(--yellow);margin-bottom:1rem;}
+.alert-success{background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.3);
+               border-radius:7px;padding:.7rem 1rem;font-size:.82rem;color:var(--green);margin-bottom:1rem;}
+
+/* ── BUTTONS ── */
+.btn-unblock{background:transparent;border:1px solid var(--border);color:var(--muted);
+             padding:.2rem .5rem;border-radius:4px;font-size:.72rem;cursor:pointer;transition:.12s;}
+.btn-unblock:hover{border-color:var(--green);color:var(--green);}
+.btn-view{background:rgba(56,139,253,.1);border:1px solid rgba(56,139,253,.3);color:var(--blue);
+          padding:.2rem .55rem;border-radius:4px;font-size:.72rem;cursor:pointer;transition:.12s;}
+.btn-view:hover{background:rgba(56,139,253,.2);}
+.btn-lift{background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.3);color:var(--green);
+          padding:.2rem .5rem;border-radius:4px;font-size:.72rem;cursor:pointer;transition:.12s;}
+.btn-lift:hover{background:rgba(63,185,80,.2);}
+.btn-white{background:rgba(57,208,216,.1);border:1px solid rgba(57,208,216,.3);color:var(--cyan);
+          padding:.2rem .5rem;border-radius:4px;font-size:.72rem;cursor:pointer;transition:.12s;}
+.btn-white:hover{background:rgba(57,208,216,.2);}
+.btn-extend{background:rgba(210,153,34,.1);border:1px solid rgba(210,153,34,.3);color:var(--yellow);
+          padding:.2rem .5rem;border-radius:4px;font-size:.72rem;cursor:pointer;transition:.12s;}
+.btn-extend:hover{background:rgba(210,153,34,.2);}
+.btn-red{background:var(--red);color:#fff;border:none;border-radius:7px;
+         padding:.55rem 1rem;cursor:pointer;font-size:.85rem;font-weight:600;white-space:nowrap;}
+.btn-red:hover{background:#dc2626;}
+.btn-unblock-sess{background:transparent;border:1px solid rgba(63,185,80,.5);color:var(--green);
+                  padding:.3rem .7rem;border-radius:5px;font-size:.78rem;cursor:pointer;transition:.15s;white-space:nowrap;}
+.btn-unblock-sess:hover{background:rgba(63,185,80,.1);}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--card);border:1px solid var(--border);
+       border-radius:9px;padding:.8rem 1.2rem;font-size:.85rem;z-index:999;
+       opacity:0;transform:translateY(8px);transition:.3s;pointer-events:none;max-width:320px;}
+.toast.show{opacity:1;transform:translateY(0);}
+.toast.ok{border-color:var(--green);color:var(--green);}
+.toast.fail{border-color:var(--red);color:#ff7b72;}
+
+/* ── LIVE DOT / ALERTS ── */
+.live{display:flex;align-items:center;gap:.4rem;font-size:.75rem;color:var(--green);}
+.live-dot{width:7px;height:7px;background:var(--green);border-radius:50%;animation:blink 1.2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+.empty{text-align:center;padding:2rem;color:var(--muted);font-size:.85rem;}
+.locked-row td{background:rgba(248,81,73,.04);}
+
+/* ── ALERTS PANEL ── */
+#alerts-panel{position:fixed;top:60px;right:1.2rem;z-index:100;display:flex;
+              flex-direction:column;gap:.5rem;pointer-events:none;max-width:320px;}
+.alert-chip{background:var(--card);border:1px solid var(--border);border-radius:8px;
+            padding:.6rem .9rem;font-size:.8rem;display:flex;align-items:center;gap:.5rem;
+            pointer-events:auto;animation:slideIn .3s ease;cursor:pointer;}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:none;opacity:1}}
+.alert-chip.red{border-color:rgba(248,81,73,.5);color:#ff7b72;}
+.alert-chip.yellow{border-color:rgba(210,153,34,.5);color:var(--yellow);}
+.alert-chip.blue{border-color:rgba(56,139,253,.5);color:var(--blue);}
+.alert-chip-close{margin-left:auto;cursor:pointer;opacity:.5;}
+
+/* ── SECTION SUB-HEADER ── */
+.sub-header{font-size:.82rem;color:var(--muted);margin-bottom:.8rem;}
+
+/* ── Recommendations Panel ── */
+.rec-grid{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;}
+@media(max-width:900px){.rec-grid{grid-template-columns:1fr;}}
+.rec-card{background:var(--card2);border:1px solid var(--border);border-radius:7px;
+          padding:.85rem 1rem;position:relative;overflow:hidden;}
+.rec-card::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;border-radius:3px 0 0 3px;}
+.rec-card.sev-critical::before{background:var(--red);}
+.rec-card.sev-high::before{background:var(--orange);}
+.rec-card.sev-medium::before{background:var(--yellow);}
+.rec-card.sev-low::before{background:var(--green);}
+.rec-title{font-size:.82rem;font-weight:700;color:var(--text);margin-bottom:.3rem;
+           display:flex;align-items:center;gap:.4rem;}
+.rec-body{font-size:.75rem;color:var(--muted);line-height:1.5;}
+.rec-sev{font-size:.65rem;font-weight:700;padding:.1rem .4rem;border-radius:3px;
+         margin-left:auto;flex-shrink:0;}
+.rec-sev.critical{background:rgba(248,81,73,.2);color:var(--red);}
+.rec-sev.high{background:rgba(240,136,62,.2);color:var(--orange);}
+.rec-sev.medium{background:rgba(210,153,34,.2);color:var(--yellow);}
+.rec-sev.low{background:rgba(63,185,80,.2);color:var(--green);}
+.rec-action{margin-top:.5rem;font-size:.72rem;background:rgba(56,139,253,.08);
+            border:1px solid rgba(56,139,253,.2);border-radius:4px;
+            padding:.3rem .6rem;color:var(--blue);display:inline-block;}
+.punish-how{background:var(--card2);border:1px solid var(--border);border-radius:7px;
+            padding:.85rem 1rem;margin-bottom:.75rem;}
+.punish-title{font-size:.82rem;font-weight:700;color:var(--cyan);margin-bottom:.5rem;}
+.punish-row{display:flex;align-items:flex-start;gap:.6rem;margin-bottom:.4rem;font-size:.76rem;color:var(--text);}
+.punish-row:last-child{margin-bottom:0;}
+.punish-badge{font-size:.68rem;font-weight:700;padding:.1rem .4rem;border-radius:3px;
+              flex-shrink:0;margin-top:.1rem;}
+.pb-monitor{background:rgba(63,185,80,.2);color:var(--green);}
+.pb-throttle{background:rgba(210,153,34,.2);color:var(--yellow);}
+.pb-shadow{background:rgba(248,81,73,.2);color:var(--red);}
+.pb-softlock{background:rgba(188,140,255,.2);color:var(--purple);}
+</style>
+</head>
+<body>
+
+<!-- ═══ ALERTS PANEL ═══ -->
+<div id="alerts-panel"></div>
+
+<!-- ═══ LOGIN ═══ -->
+<div id="login-screen">
+  <div class="login-wrap">
+    <!-- ── Normal login card ── -->
+    <div class="login-card" id="login-card">
+      <div style="border-bottom:1px solid var(--border);padding:1.8rem 1.8rem 1.4rem;
+                  background:linear-gradient(135deg,rgba(56,139,253,.06) 0%,transparent 100%);">
+        <div style="display:flex;align-items:center;gap:.65rem;margin-bottom:.5rem;
+                    font-size:1.15rem;font-weight:700;color:var(--blue);">
+          <div style="width:32px;height:32px;background:rgba(56,139,253,.15);border:1px solid rgba(56,139,253,.3);
+                      border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:1rem;">🛡</div>
+          NexaBank <span class="admin-badge">THREATOPS</span>
+        </div>
+        <div style="font-size:.8rem;color:var(--muted);line-height:1.6;margin-bottom:.8rem;">
+          Security Operations Center — Authorised Personnel Only<br>
+          <span style="color:var(--red);font-size:.76rem;font-weight:500;">⚠ All access is monitored, logged, and audited</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:.4rem;font-size:.72rem;color:var(--green);">
+          <div class="live-dot"></div>Systems Operational · Session Shield Active
+        </div>
+      </div>
+      <div style="padding:1.8rem;">
+        <div class="err-box" id="login-err"></div>
+        <div class="field"><label>Admin Username</label>
+          <input type="text" id="a-user" placeholder="ops-username" autocomplete="username"
+                 onkeydown="if(event.key==='Enter')doAdminLogin()"/>
+        </div>
+        <div class="field"><label>Admin Password</label>
+          <input type="password" id="a-pass" placeholder="••••••••" autocomplete="current-password"
+                 onkeydown="if(event.key==='Enter')doAdminLogin()"/>
+        </div>
+        <button class="btn-login" id="login-btn" onclick="doAdminLogin()">Sign In to ThreatOps</button>
+        <div style="text-align:center;font-size:.72rem;color:var(--muted);margin-top:1rem;">
+          NexaBank Pvt. Ltd. · Internal Use Only · © 2026
+        </div>
+      </div>
+    </div>
+
+    <!-- ── OTP reauth card (shown when admin account was soft-locked) ── -->
+    <div class="login-card" id="reauth-card" style="display:none;">
+      <div style="border-bottom:1px solid var(--border);padding:1.8rem 1.8rem 1.4rem;
+                  background:linear-gradient(135deg,rgba(220,38,38,.08) 0%,transparent 100%);">
+        <div style="display:flex;align-items:center;gap:.65rem;margin-bottom:.5rem;
+                    font-size:1.15rem;font-weight:700;color:#f87171;">
+          <div style="width:32px;height:32px;background:rgba(220,38,38,.15);border:1px solid rgba(220,38,38,.3);
+                      border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:1rem;">⚠️</div>
+          Identity Verification Required
+        </div>
+        <div style="font-size:.8rem;color:var(--muted);line-height:1.6;">
+          An attacker targeted your admin account. Enter the OTP sent to verify it's you.
+        </div>
+      </div>
+      <div style="padding:1.8rem;">
+        <div class="err-box" id="reauth-err"></div>
+        <div id="reauth-dev-banner" style="display:none;background:rgba(234,179,8,.1);border:1px solid rgba(234,179,8,.3);
+             border-radius:8px;padding:.65rem 1rem;font-size:.8rem;color:#fde047;margin-bottom:.8rem;
+             font-family:monospace;text-align:center;"></div>
+        <div id="reauth-channel-msg" style="background:rgba(56,139,253,.08);border:1px solid rgba(56,139,253,.2);
+             border-radius:8px;padding:.75rem 1rem;font-size:.82rem;color:var(--blue);margin-bottom:1rem;"></div>
+        <div class="field"><label>6-Digit OTP</label>
+          <input type="text" id="reauth-otp" placeholder="000000" maxlength="6"
+                 style="font-size:1.4rem;letter-spacing:.4rem;text-align:center;font-family:monospace;"
+                 onkeydown="if(event.key==='Enter')doAdminVerifyOtp()"/>
+        </div>
+        <button class="btn-login" id="reauth-btn" onclick="doAdminVerifyOtp()">Verify Identity</button>
+        <div style="text-align:center;margin-top:.9rem;">
+          <button id="reauth-resend-btn" onclick="doAdminResendOtp()"
+                  style="background:none;border:none;color:var(--blue);cursor:pointer;font-size:.8rem;
+                         text-decoration:underline;">Resend OTP</button>
+          <span id="reauth-resend-countdown" style="font-size:.75rem;color:var(--muted);margin-left:.4rem;"></span>
+        </div>
+        <div style="text-align:center;margin-top:.7rem;">
+          <button onclick="showLoginCard()"
+                  style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:.75rem;">
+            ← Back to login
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ APP ═══ -->
+<div class="app" id="app">
+  <header>
+    <div class="h-logo">NexaBank ThreatOps</div>
+    <div class="live"><div class="live-dot"></div>LIVE</div>
+    <div class="h-right">
+      <div class="h-admin">Admin: <strong id="admin-name">—</strong></div>
+      <button class="btn-sm" onclick="loadAll()">↻ Refresh</button>
+      <button class="btn-sm red" onclick="doAdminLogout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="body">
+    <div class="sidebar">
+      <div class="nav-section">Overview</div>
+      <div class="nav-item active" onclick="switchTab('dashboard')" id="tab-dashboard"> Dashboard</div>
+      <div class="nav-item" onclick="switchTab('analytics')" id="tab-analytics"> Analytics</div>
+
+      <div class="nav-section">Security</div>
+      <div class="nav-item" onclick="switchTab('attacks')" id="tab-attacks">
+         Attack Log <span class="badge-count" id="badge-attacks">0</span>
+      </div>
+      <div class="nav-item" onclick="switchTab('sessions')" id="tab-sessions">
+        Session Blocks <span class="badge-count" id="badge-sessions">0</span>
+      </div>
+      <div class="nav-item" onclick="switchTab('honeypot')" id="tab-honeypot">
+         Honeypot Traps <span class="badge-count" id="badge-honeypot">0</span>
+      </div>
+      <div class="nav-item" onclick="switchTab('ml')" id="tab-ml">ML Anomaly</div>
+
+      <div class="nav-section">Banking</div>
+      <div class="nav-item" onclick="switchTab('customers')" id="tab-customers"> Customers</div>
+      <div class="nav-item" onclick="switchTab('transactions')" id="tab-transactions"> Transactions</div>
+
+      <div class="nav-section" id="nav-section-admin" style="display:none">Admin</div>
+      <div class="nav-item" onclick="switchTab('adminmgmt')" id="tab-adminmgmt" style="display:none"> Admin Accounts</div>
+    </div>
+
+    <div class="main">
+
+      <!-- ══ DASHBOARD ══ -->
+      <div class="section active" id="sec-dashboard">
+        <div class="section-title"> Security Overview</div>
+
+        <!-- Summary Cards -->
+        <div class="stats-grid">
+          <div class="stat" style="--ac:var(--red)">
+            <div class="lbl">Total Attacks</div>
+            <div class="val" style="color:var(--red)" id="d-total">—</div>
+            <div class="sub">All honeypot hits</div>
+          </div>
+          <div class="stat" style="--ac:var(--yellow)">
+            <div class="lbl">Today's Attacks</div>
+            <div class="val" style="color:var(--yellow)" id="d-today">—</div>
+            <div class="sub">Last 24 hours</div>
+          </div>
+          <div class="stat" style="--ac:var(--pink)">
+            <div class="lbl">Session Blocks</div>
+            <div class="val" style="color:var(--pink)" id="d-sess-blocks">—</div>
+            <div class="sub">Accounts locked</div>
+          </div>
+          <div class="stat" style="--ac:var(--orange)">
+            <div class="lbl">High Risk Sessions</div>
+            <div class="val" style="color:var(--orange)" id="d-high-risk">—</div>
+            <div class="sub">Risk score ≥ 40</div>
+          </div>
+          <div class="stat" style="--ac:var(--red)">
+            <div class="lbl">Honeypot Hits</div>
+            <div class="val" style="color:var(--red)" id="d-hp-hits">—</div>
+            <div class="sub">Hidden endpoint access</div>
+          </div>
+          <div class="stat" style="--ac:var(--purple)">
+            <div class="lbl">SQL/XSS Attempts</div>
+            <div class="val" style="color:var(--purple)" id="d-sql-xss">—</div>
+            <div class="sub">Payload injections</div>
+          </div>
+          <div class="stat" style="--ac:var(--blue)">
+            <div class="lbl">Customers</div>
+            <div class="val" style="color:var(--blue)" id="d-customers">—</div>
+            <div class="sub">Registered accounts</div>
+          </div>
+          <div class="stat" style="--ac:var(--green)">
+            <div class="lbl">Active Sessions</div>
+            <div class="val" style="color:var(--green)" id="d-active-sessions">—</div>
+            <div class="sub">Attacker fingerprints</div>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="panel">
+            <div class="ph"><div class="pt">Attack Patterns</div></div>
+            <div class="chart-wrap"><canvas id="pat-chart"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="ph">
+              <div class="pt"> Recent Session Blocks</div>
+              <div class="ps">Accounts targeted by attackers</div>
+            </div>
+            <div style="padding:0;">
+              <table><thead><tr><th>User</th><th>Risk</th><th>Sessions Killed</th><th>When</th></tr></thead>
+              <tbody id="recent-sess-blocks">
+                <tr><td colspan="4"><div class="empty">Loading...</div></td></tr>
+              </tbody></table>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="panel">
+            <div class="ph"><div class="pt"> Recent Attacks</div></div>
+            <div style="padding:0;">
+              <table><thead><tr><th>IP</th><th>Username</th><th>Type</th><th>Risk</th><th>When</th></tr></thead>
+              <tbody id="recent-attacks">
+                <tr><td colspan="5"><div class="empty">Loading...</div></td></tr>
+              </tbody></table>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="ph"><div class="pt"> Recent Customer Logins</div></div>
+            <div style="padding:0;">
+              <table><thead><tr><th>Customer</th><th>When</th></tr></thead>
+              <tbody id="recent-logins">
+                <tr><td colspan="2"><div class="empty">Loading...</div></td></tr>
+              </tbody></table>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="ph"><div class="pt"> Recent Transactions</div></div>
+          <div style="padding:0;">
+            <table><thead><tr><th>From</th><th>To</th><th>Amount</th><th>When</th></tr></thead>
+            <tbody id="recent-txns">
+              <tr><td colspan="4"><div class="empty">Loading...</div></td></tr>
+            </tbody></table>
+          </div>
+        </div>
+
+        <!-- ★ NEW: Protective Recommendations Panel -->
+        <div class="panel" id="recommendations-panel">
+          <div class="ph" style="border-bottom:1px solid var(--border);">
+            <div class="pt"> Protective Recommendations</div>
+            <div class="ps">Actions to harden the bank against ongoing attack patterns</div>
+          </div>
+          <div id="recommendations-body" style="padding:.9rem 1rem;">
+            <div class="empty">Loading threat analysis…</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ ANALYTICS ══ -->
+      <div class="section" id="sec-analytics">
+        <div class="section-title"> Analytics</div>
+        <div class="grid2">
+          <div class="panel">
+            <div class="ph"><div class="pt">Attacks Per Hour (Last 24h)</div></div>
+            <div class="chart-wrap"><canvas id="hourly-chart"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="ph"><div class="pt">Blocked Sessions Per Day (Last 7d)</div></div>
+            <div class="chart-wrap"><canvas id="daily-blocks-chart"></canvas></div>
+          </div>
+        </div>
+        <div class="grid2">
+          <div class="panel">
+            <div class="ph"><div class="pt"> Top Honeypot Endpoints</div></div>
+            <div style="padding:0;">
+              <table><thead><tr><th>Endpoint</th><th>Hits</th><th>Last Hit</th></tr></thead>
+              <tbody id="top-endpoints-table">
+                <tr><td colspan="3"><div class="empty">Loading...</div></td></tr>
+              </tbody></table>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="ph"><div class="pt">Risk Score Distribution</div></div>
+            <div class="chart-wrap"><canvas id="risk-chart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ ATTACK LOG ══ -->
+      <div class="section" id="sec-attacks">
+        <div class="section-title"> Full Attack Log</div>
+        <div class="alert-info">
+          All attacks are detected in real-time via the honeypot. Passwords stored as SHA-256 only.
+          IP blocking is <strong>disabled</strong> — protection is purely session/fingerprint-based.
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem;">
+          <span class="tag tb">Brute Force</span>
+          <span class="tag tc">Cred Stuffing</span>
+          <span class="tag td">Dictionary</span>
+          <span class="tag tsql">SQL Injection</span>
+          <span class="tag txss">XSS Attempt</span>
+          <span class="tag tsh">Session Hijack</span>
+          <span class="tag tm">ML Detected</span>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <div class="pt">All honeypot login attempts</div>
+            <div class="ps">Passwords shown as SHA-256 only</div>
+          </div>
+          <div class="scrolltable">
+            <table>
+              <thead>
+                <tr>
+                  <th>IP</th><th>Username</th><th>Attack Type</th>
+                  <th>Risk</th><th>Action</th><th>Platform</th><th>Country</th><th>Time</th>
+                </tr>
+              </thead>
+              <tbody id="attack-log">
+                <tr><td colspan="7"><div class="empty">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ SESSION BLOCKS ══ -->
+      <div class="section" id="sec-sessions">
+        <div class="section-title">Session Blocks</div>
+        <div class="alert-info">
+          Session blocks use device fingerprinting (user-agent + accept-language) — not IP addresses.
+          IP rotation and VPNs <strong>cannot bypass</strong> session-level protection.
+          No invasive tracking: no canvas fingerprinting, no font extraction.
+        </div>
+
+        <!-- Quick action stats -->
+        <div class="grid3" style="margin-bottom:1.2rem;">
+          <div class="stat" style="--ac:var(--red)">
+            <div class="lbl">Blocked</div>
+            <div class="val" style="color:var(--red);font-size:1.4rem" id="ss-blocked">—</div>
+            <div class="sub">Risk ≥ 80 — invalidated</div>
+          </div>
+          <div class="stat" style="--ac:var(--yellow)">
+            <div class="lbl">Throttled</div>
+            <div class="val" style="color:var(--yellow);font-size:1.4rem" id="ss-throttle">—</div>
+            <div class="sub">Risk 60–79 — slowed</div>
+          </div>
+          <div class="stat" style="--ac:var(--green)">
+            <div class="lbl">MONITORED</div>
+            <div class="val" style="color:var(--green);font-size:1.4rem" id="ss-monitored">—</div>
+            <div class="sub">Risk 20–59 — silently tracked</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="ph">
+            <div class="pt"> Blocked Attacker Sessions</div>
+            <div class="ps">Session fingerprint — not IP address</div>
+          </div>
+          <div class="scrolltable">
+            <table>
+              <thead>
+                <tr>
+                  <th>Session ID</th><th>Target User</th><th>Risk Score</th>
+                  <th>Primary Reason</th><th>Status</th><th>Action Taken</th>
+                  <th>Blocked At</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="session-blocks-table">
+                <tr><td colspan="7"><div class="empty">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ HONEYPOT TRAPS ══ -->
+      <div class="section" id="sec-honeypot">
+        <div class="section-title"> Honeypot Trap Hits</div>
+        <div class="alert-warn">
+          These are hidden endpoints that legitimate users <strong>never</strong> visit.
+          Any hit is an immediate red flag — automated scanners, bots, and attackers only.
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <div class="pt">Trap Endpoints — Hit Counts</div>
+            <div class="ps">Sorted by most hits</div>
+          </div>
+          <div style="padding:0;">
+            <table>
+              <thead>
+                <tr><th>Endpoint</th><th>Total Hits</th><th>Risk Added</th><th>Last Hit</th></tr>
+              </thead>
+              <tbody id="honeypot-hits-table">
+                <tr><td colspan="4"><div class="empty">Loading...</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ ML ANOMALY ══ -->
+      <div class="section" id="sec-ml">
+        <div class="section-title">ML Anomaly Detection — Isolation Forest</div>
+        <div class="alert-info">
+          IsolationForest prioritizes unusual fingerprint behavior. Regex and session rules identify attack patterns;
+          ML adds anomaly risk when a fingerprint window behaves unlike the rolling baseline.
+        </div>
+        <div class="grid3" style="margin-bottom:1.2rem;">
+          <div class="stat" style="--ac:var(--red)">
+            <div class="lbl">Anomalies</div>
+            <div class="val" style="color:var(--red);font-size:1.4rem" id="ml-anomaly-count">—</div>
+            <div class="sub">Current result rows</div>
+          </div>
+          <div class="stat" style="--ac:var(--blue)">
+            <div class="lbl">Training Samples</div>
+            <div class="val" style="color:var(--blue);font-size:1.4rem" id="ml-training-count">—</div>
+            <div class="sub">Synthetic + rolling history + live</div>
+          </div>
+          <div class="stat" style="--ac:var(--green)">
+            <div class="lbl">History Window</div>
+            <div class="val" style="color:var(--green);font-size:1.4rem" id="ml-history-window">—</div>
+            <div class="sub">Feature collection horizon</div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <div class="pt">Behavioral anomaly scores per attacker fingerprint</div>
+            <div class="ps">Lower score = more anomalous</div>
+          </div>
+          <div class="scrolltable">
+            <table>
+              <thead>
+                <tr><th>Fingerprint</th><th>Attempts</th><th>Anomaly Score</th><th>Admin %</th><th>SQL/XSS %</th><th>Status</th></tr>
+              </thead>
+              <tbody id="ml-table">
+                <tr><td colspan="6"><div class="empty">Loading...</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ CUSTOMERS ══ -->
+      <div class="section" id="sec-customers">
+        <div class="section-title"> Registered Customers</div>
+        <div class="search-bar">
+          <input id="cust-search" placeholder="Search by name, username or email…" oninput="filterCustomers()"/>
+          <span id="cust-count" style="color:var(--muted);font-size:.83rem;align-self:center;white-space:nowrap"></span>
+        </div>
+        <div class="panel">
+          <div class="scrolltable">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Username</th><th>Email</th><th>Account No</th>
+                    <th>Balance</th><th>Txns</th><th>Last Login</th><th>Status</th><th>Action</th></tr>
+              </thead>
+              <tbody id="customers-table">
+                <tr><td colspan="9"><div class="empty">Loading...</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ TRANSACTIONS ══ -->
+      <div class="section" id="sec-transactions">
+        <div class="section-title"> All Transactions</div>
+        <div class="panel">
+          <div class="scrolltable">
+            <table>
+              <thead>
+                <tr><th>From</th><th>To</th><th>From Acc</th><th>To Acc</th><th>Amount</th><th>Time</th></tr>
+              </thead>
+              <tbody id="txn-table">
+                <tr><td colspan="6"><div class="empty">Loading...</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ ADMIN MANAGEMENT (superadmin only) ══ -->
+      <div class="section" id="sec-adminmgmt">
+        <div class="section-title"> Admin Account Management</div>
+        <div class="alert-info">
+          Only <strong>superadmin</strong> can create, view, or delete admin accounts.
+          The superadmin account (from <code>.env</code>) cannot be deleted via this panel.
+        </div>
+
+        <!-- Create new admin -->
+        <div class="panel" style="margin-bottom:1.2rem;">
+          <div class="ph">
+            <div class="pt">Create Admin Account</div>
+            <div class="ps">New accounts can log in to ThreatOps immediately</div>
+          </div>
+          <div style="padding:1.2rem;display:flex;flex-direction:column;gap:.9rem;max-width:480px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:.9rem;">
+              <div class="field">
+                <label style="font-size:.78rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Username</label>
+                <input type="text" id="new-admin-user" placeholder="e.g. analyst1"
+                       style="width:100%;padding:.55rem .75rem;border-radius:6px;border:1px solid var(--border);
+                              background:var(--card2);color:var(--text);font-size:.85rem;margin-top:.3rem;"/>
+              </div>
+              <div class="field">
+                <label style="font-size:.78rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Full Name</label>
+                <input type="text" id="new-admin-name" placeholder="e.g. Aryan Singh"
+                       style="width:100%;padding:.55rem .75rem;border-radius:6px;border:1px solid var(--border);
+                              background:var(--card2);color:var(--text);font-size:.85rem;margin-top:.3rem;"/>
+              </div>
+            </div>
+            <div class="field">
+              <label style="font-size:.78rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Email <span style="color:var(--yellow);font-size:.72rem;font-weight:400;">(OTP security alerts sent here)</span></label>
+              <input type="email" id="new-admin-email" placeholder="analyst@example.com"
+                     style="width:100%;padding:.55rem .75rem;border-radius:6px;border:1px solid var(--border);
+                            background:var(--card2);color:var(--text);font-size:.85rem;margin-top:.3rem;"/>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:.9rem;">
+              <div class="field">
+                <label style="font-size:.78rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Password (min 10 chars)</label>
+                <input type="password" id="new-admin-pass" placeholder="••••••••••"
+                       style="width:100%;padding:.55rem .75rem;border-radius:6px;border:1px solid var(--border);
+                              background:var(--card2);color:var(--text);font-size:.85rem;margin-top:.3rem;"/>
+              </div>
+              <div class="field">
+                <label style="font-size:.78rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Role</label>
+                <select id="new-admin-role"
+                        style="width:100%;padding:.55rem .75rem;border-radius:6px;border:1px solid var(--border);
+                               background:var(--card2);color:var(--text);font-size:.85rem;margin-top:.3rem;">
+                  <option value="viewer">viewer — read-only</option>
+                  <option value="analyst">analyst — read + release blocks</option>
+                  <option value="superadmin">superadmin — full access</option>
+                </select>
+              </div>
+            </div>
+            <div id="create-admin-msg" style="font-size:.8rem;display:none;padding:.5rem .75rem;border-radius:5px;"></div>
+            <button onclick="doCreateAdmin()"
+                    style="padding:.6rem 1.2rem;background:var(--blue);color:#fff;border:none;
+                           border-radius:6px;font-weight:600;font-size:.85rem;cursor:pointer;width:fit-content;">
+              ＋ Create Admin Account
+            </button>
+          </div>
+        </div>
+
+        <!-- List all admins -->
+        <div class="panel">
+          <div class="ph">
+            <div class="pt">All Admin Accounts</div>
+            <div class="ps">
+              <button onclick="refreshAdminList(this)" style="background:none;border:none;color:var(--blue);
+                      font-size:.78rem;cursor:pointer;padding:0;">↻ Refresh list</button>
+            </div>
+          </div>
+          <div class="scrolltable">
+            <table>
+              <thead>
+                <tr>
+                  <th>Username</th><th>Role</th><th>Source</th>
+                  <th>Created By</th><th>Created At</th><th>Active</th><th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="admin-accounts-table">
+                <tr><td colspan="7"><div class="empty">Loading accounts…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /main -->
+  </div><!-- /body -->
+</div><!-- /app -->
+
+<!-- ═══ SESSION DETAIL MODAL ═══ -->
+<div class="modal-overlay" id="sess-detail-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="sess-modal-title">Session Detail</div>
+      <button class="close-btn" onclick="closeSessModal()">✕</button>
+    </div>
+    <div class="modal-body" id="sess-modal-body">Loading...</div>
+  </div>
+</div>
+
+<!-- ═══ CUSTOMER DETAIL MODAL ═══ -->
+<div class="modal-overlay" id="cust-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="modal-title">Customer Detail</div>
+      <button class="close-btn" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body">Loading...</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+function localApiBase(port) {
+  const host = window.location.hostname || "localhost";
+  return `http://${host}:${port}`;
+}
+
+const API = window.HONEYPOT_API || localApiBase(5001);
+
+let adminToken   = localStorage.getItem("ops_token") || "";
+let adminRole    = localStorage.getItem("ops_role")  || "";
+let allCustomers = [];
+let patChart = null, hourlyChart = null, dailyChart = null, riskChart = null;
+// Alert delta-tracker — only fire notifications when counts actually increase
+let _lastStats = { today_attacks: 0, sql_xss_attempts: 0, honeypot_hits: 0 };
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function toast(msg, type="ok") {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.className = "toast show " + type;
+  setTimeout(() => t.className = "toast", 3500);
+}
+
+function ago(iso) {
+  if (!iso) return "—";
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (s < 5)     return "just now";
+  if (s < 60)    return `${~~s}s ago`;
+  if (s < 3600)  return `${~~(s/60)}m ago`;
+  if (s < 86400) return `${~~(s/3600)}h ago`;
+  return new Date(iso).toLocaleDateString("en-IN",
+    {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"});
+}
+
+function fmtTime(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  const diff = (Date.now() - d) / 1000;
+  if (diff < 3600) return `${~~(diff/60)}m ${~~(diff%60)}s ago`;
+  return d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit"})
+       + " · " + d.toLocaleDateString("en-IN",{day:"numeric",month:"short"});
+}
+
+function fmtDuration(secs) {
+  if (!secs && secs !== 0) return "—";
+  if (secs < 60)   return `${secs}s`;
+  if (secs < 3600) return `${~~(secs/60)}m ${secs%60}s`;
+  return `${~~(secs/3600)}h ${~~((secs%3600)/60)}m`;
+}
+
+function h(el, html) { document.getElementById(el).innerHTML = html; }
+function authHeaders() {
+  return {"Authorization":"Bearer "+adminToken, "Content-Type":"application/json"};
+}
+
+async function safeFetchJSON(response) {
+  const text = await response.text();
+  if (!response.ok) {
+    let message = `HTTP ${response.status}`;
+    try { const j = JSON.parse(text); message = j.error || j.message || text || message; } catch {}
+    throw new Error(message);
+  }
+  try { return JSON.parse(text); }
+  catch { throw new Error(`Invalid JSON: ${text.slice(0,180)}`); }
+}
+
+function escHtml(s) {
+  return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function tag(p) {
+  const MAP = {
+    brute_force:         ["tb",      "Brute Force"],
+    credential_stuffing: ["tc",      "Cred Stuffing"],
+    dictionary_attack:   ["td",      "Dictionary"],
+    sql_injection:       ["tsql",    "SQL Injection"],
+    xss_attempt:         ["txss",    "XSS Attempt"],
+    session_hijacking:   ["tsh",     "Session Hijack"],
+    ml_detected:         ["tm",      "ML Detected"],
+    manual:              ["ta",      "Manual"],
+    session_lock:        ["tsl",     "Session Lock"],
+    admin_login_attempt: ["tb",      "Admin Probe"],
+  };
+  const [cls, label] = MAP[p] || ["tb", p||"Unknown"];
+  return `<span class="tag ${cls}">${label}</span>`;
+}
+
+function statusTag(s) {
+  const M = {
+    "Blocked":   ["tblock",    " Blocked"],
+    "Throttled": ["tthrottle", " Throttled"],
+    "Active":    ["tmonitor",  " Monitoring"],
+  };
+  const [cls, label] = M[s] || ["tmonitor", s||"Monitoring"];
+  return `<span class="tag ${cls}">${label}</span>`;
+}
+
+function riskBar(score) {
+  const s = parseInt(score) || 0;
+  const color = s>=80?"var(--red)":s>=60?"var(--yellow)":s>=40?"var(--orange)":"var(--green)";
+  return `<div class="risk-bar-wrap">
+    <div class="risk-bar"><div class="risk-fill" style="width:${s}%;background:${color}"></div></div>
+    <span class="risk-num" style="color:${color}">${s}</span>
+  </div>`;
+}
+
+// ── Real-time alert chips ──────────────────────────────────────────────────
+function showAlert(msg, type="red") {
+  const panel = document.getElementById("alerts-panel");
+  const chip  = document.createElement("div");
+  chip.className = `alert-chip ${type}`;
+  chip.innerHTML = `⚠ ${escHtml(msg)}<span class="alert-chip-close" onclick="this.parentElement.remove()">✕</span>`;
+  panel.prepend(chip);
+  setTimeout(() => chip.remove(), 8000);
+}
+
+// ── Admin Auth ──────────────────────────────────────────────────────────────
+// ── Admin reauth state ───────────────────────────────────────────────────────
+let adminReauthTempToken = "";
+let reauthResendTimer    = null;
+
+function showLoginCard() {
+  document.getElementById("login-card").style.display   = "";
+  document.getElementById("reauth-card").style.display  = "none";
+  document.getElementById("login-err").style.display    = "none";
+  document.getElementById("reauth-err").style.display   = "none";
+  adminReauthTempToken = "";
+}
+
+function showReauthCard(message, channel, devOtp) {
+  document.getElementById("login-card").style.display  = "none";
+  document.getElementById("reauth-card").style.display = "";
+  const chIcon = channel === "whatsapp" ? "📱 WhatsApp" : channel === "email" ? "📧 Email" : "🖥 Terminal";
+  document.getElementById("reauth-channel-msg").textContent =
+    `OTP channel: ${chIcon}  ·  ${message}`;
+  // Dev mode: pre-fill OTP and show a banner so admin doesn't need to check terminal
+  if (devOtp) {
+    document.getElementById("reauth-otp").value = devOtp;
+    const devBanner = document.getElementById("reauth-dev-banner");
+    if (devBanner) {
+      devBanner.textContent = `DEV MODE — OTP auto-filled: ${devOtp}`;
+      devBanner.style.display = "";
+    }
+  } else {
+    document.getElementById("reauth-otp").value = "";
+    const devBanner = document.getElementById("reauth-dev-banner");
+    if (devBanner) devBanner.style.display = "none";
+  }
+  document.getElementById("reauth-otp").focus();
+  startReauthResendCooldown(60);
+}
+
+function startReauthResendCooldown(seconds) {
+  const btn       = document.getElementById("reauth-resend-btn");
+  const countdown = document.getElementById("reauth-resend-countdown");
+  btn.disabled = true;
+  let remaining = seconds;
+  if (reauthResendTimer) clearInterval(reauthResendTimer);
+  reauthResendTimer = setInterval(() => {
+    remaining--;
+    countdown.textContent = remaining > 0 ? `(${remaining}s)` : "";
+    if (remaining <= 0) {
+      clearInterval(reauthResendTimer);
+      btn.disabled = false;
+    }
+  }, 1000);
+}
+
+async function doAdminLogin() {
+  const un  = document.getElementById("a-user").value.trim();
+  const pw  = document.getElementById("a-pass").value;
+  const btn = document.getElementById("login-btn");
+  const err = document.getElementById("login-err");
+  err.style.display = "none";
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> Authenticating...';
+  try {
+    const r = await fetch(`${API}/api/admin/login`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({username:un, password:pw})
+    });
+    if (!r.ok) {
+      let d; try { d = await r.json(); } catch { d = {}; }
+      err.textContent = d.error || d.message || `Server error ${r.status}`;
+      err.style.display = "block"; return;
+    }
+    const d = await safeFetchJSON(r);
+
+    // ★ v7: soft-locked admin — needs OTP reauth before getting a session
+    if (d.reauth_required) {
+      adminReauthTempToken = d.temp_token;
+      showReauthCard(d.message, d.otp_channel || "email", d.dev_otp || null);
+      return;
+    }
+
+    adminToken = d.token;
+    adminRole  = d.role || "viewer";
+    localStorage.setItem("ops_token", adminToken);
+    localStorage.setItem("ops_role",  adminRole);
+    document.getElementById("admin-name").textContent = d.username;
+    // Show/hide superadmin-only tab
+    const saTab = document.getElementById("tab-adminmgmt");
+    if (saTab) saTab.style.display = adminRole === "superadmin" ? "flex" : "none";
+    document.getElementById("login-screen").style.display = "none";
+    document.getElementById("app").classList.add("active");
+    loadAll();
+  } catch(e) {
+    err.textContent = "Cannot reach server. Is the honeypot API running?";
+    err.style.display = "block";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Sign In to ThreatOps";
+  }
+}
+
+async function doAdminVerifyOtp() {
+  const otp = document.getElementById("reauth-otp").value.trim();
+  const err = document.getElementById("reauth-err");
+  err.style.display = "none";
+  if (otp.length !== 6) { err.textContent = "Enter the 6-digit OTP."; err.style.display = "block"; return; }
+  const btn = document.getElementById("reauth-btn");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> Verifying...';
+  try {
+    const r = await fetch(`${API}/api/admin/verify-otp`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({temp_token: adminReauthTempToken, otp})
+    });
+    const d = await r.json();
+    if (!r.ok) { err.textContent = d.error || "Verification failed."; err.style.display = "block"; return; }
+
+    adminToken = d.token;
+    adminRole  = d.role || "viewer";
+    localStorage.setItem("ops_token", adminToken);
+    localStorage.setItem("ops_role",  adminRole);
+    document.getElementById("admin-name").textContent = d.username;
+    const saTab = document.getElementById("tab-adminmgmt");
+    if (saTab) saTab.style.display = adminRole === "superadmin" ? "flex" : "none";
+    document.getElementById("login-screen").style.display = "none";
+    document.getElementById("app").classList.add("active");
+    adminReauthTempToken = "";
+    loadAll();
+  } catch(e) {
+    err.textContent = "Cannot reach server.";
+    err.style.display = "block";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Verify Identity";
+  }
+}
+
+async function doAdminResendOtp() {
+  const err = document.getElementById("reauth-err");
+  err.style.display = "none";
+  try {
+    const r = await fetch(`${API}/api/admin/resend-otp`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({temp_token: adminReauthTempToken})
+    });
+    const d = await r.json();
+    if (!r.ok) { err.textContent = d.error || "Failed to resend."; err.style.display = "block"; return; }
+    document.getElementById("reauth-channel-msg").textContent = "✓ New OTP sent. Check your WhatsApp or email.";
+    startReauthResendCooldown(60);
+  } catch(e) {
+    err.textContent = "Cannot reach server.";
+    err.style.display = "block";
+  }
+}
+
+async function doAdminLogout() {
+  try { await fetch(`${API}/api/admin/logout`, {method:"POST", headers:authHeaders()}); } catch {}
+  adminToken = ""; localStorage.removeItem("ops_token");
+  document.getElementById("app").classList.remove("active");
+  document.getElementById("login-screen").style.display = "flex";
+  document.getElementById("a-pass").value = "";
+}
+
+// ── Navigation ──────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+  document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+  document.getElementById("sec-"+tab).classList.add("active");
+  document.getElementById("tab-"+tab).classList.add("active");
+  if (tab === "analytics")  loadAnalytics();
+  if (tab === "adminmgmt")  loadAdminAccounts();
+}
+
+// ── Dashboard ───────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const r = await fetch(`${API}/api/admin/dashboard`, {headers: authHeaders()});
+    if (r.status === 401) {
+      adminToken = ""; localStorage.removeItem("ops_token");
+      document.getElementById("app").classList.remove("active");
+      document.getElementById("login-screen").style.display = "flex";
+      return;
+    }
+    if (!r.ok) return;
+    const d = await safeFetchJSON(r);
+    const s = d.stats;
+
+    h("d-total",           s.total_attacks);
+    h("d-today",           s.today_attacks);
+    h("d-sess-blocks",     s.session_blocks  || 0);
+    h("d-high-risk",       s.high_risk_sessions || 0);
+    h("d-hp-hits",         s.honeypot_hits   || 0);
+    h("d-sql-xss",         s.sql_xss_attempts|| 0);
+    h("d-customers",       s.total_customers);
+    h("d-active-sessions", s.active_sessions || 0);
+
+    document.getElementById("badge-attacks").textContent  = s.total_attacks;
+    document.getElementById("badge-sessions").textContent = s.session_blocks||0;
+    // ★ FIX: update honeypot badge from dashboard stats (not just when tab is clicked)
+    document.getElementById("badge-honeypot").textContent = s.honeypot_hits||0;
+
+    // ── Real-time alerts: only fire when counts INCREASE, not every refresh ──
+    if (s.today_attacks > 50 && s.today_attacks > (_lastStats.today_attacks || 0))
+      showAlert(`${s.today_attacks} attacks today!`, "red");
+    if (s.sql_xss_attempts > (_lastStats.sql_xss_attempts || 0))
+      showAlert(`SQL/XSS Injection Detected: ${s.sql_xss_attempts} total`, "red");
+    if (s.honeypot_hits > (_lastStats.honeypot_hits || 0))
+      showAlert(`Honeypot trap triggered: ${s.honeypot_hits} hits`, "yellow");
+    // Save snapshot for next comparison
+    _lastStats = { today_attacks: s.today_attacks, sql_xss_attempts: s.sql_xss_attempts, honeypot_hits: s.honeypot_hits };
+
+    // Pattern donut
+    if (patChart) patChart.destroy();
+    patChart = new Chart(document.getElementById("pat-chart"), {
+      type: "doughnut",
+      data: {
+        labels: ["Brute Force","Cred Stuffing","Dictionary","SQL Injection","XSS","Session Hijack"],
+        datasets:[{
+          data:[
+            d.patterns.brute_force||0, d.patterns.credential_stuffing||0,
+            d.patterns.dictionary_attack||0, d.patterns.sql_injection||0,
+            d.patterns.xss_attempt||0, d.patterns.session_hijacking||0,
+          ],
+          backgroundColor:["#f85149","#d29922","#bc8cff","#ff4444","#f0883e","#39d0d8"],
+          borderWidth:0, hoverOffset:5
+        }]
+      },
+      options:{
+        responsive:true, maintainAspectRatio:false, cutout:"65%",
+        plugins:{legend:{position:"right",labels:{color:"#8b949e",font:{size:11},boxWidth:10,padding:10}}}
+      }
+    });
+
+    // Recent session blocks
+    const sb = d.recent_sess_blocks || [];
+    h("recent-sess-blocks", sb.length
+      ? sb.map(b => `<tr>
+          <td><strong style="color:var(--pink)">@${b.username}</strong><br>
+              <span style="font-size:.74rem;color:var(--muted)">${b.name||''}</span></td>
+          <td>${riskBar(b.risk_score||0)}</td>
+          <td class="mono" style="color:var(--red)">${b.sessions_killed||0} killed</td>
+          <td style="color:var(--muted);font-size:.77rem">${ago(b.blocked_at)}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="4"><div class="empty">No session blocks active</div></td></tr>`);
+
+    h("recent-attacks", d.recent_attacks.length
+      ? d.recent_attacks.map(a => `<tr>
+          <td class="mono ip">${a.ip}</td>
+          <td style="max-width:100px;overflow:hidden;text-overflow:ellipsis">${escHtml(a.username)}</td>
+          <td>${tag(a.pattern)}</td>
+          <td>${riskBar(a.risk_score||0)}</td>
+          <td style="color:var(--muted);font-size:.75rem">${ago(a.timestamp)}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="5"><div class="empty">No attacks yet</div></td></tr>`);
+
+    h("recent-logins", d.recent_logins.length
+      ? d.recent_logins.map(l => `<tr>
+          <td><strong>${l.customer_name}</strong><br>
+              <span style="font-size:.75rem;color:var(--muted)">@${l.customer_username}</span></td>
+          <td style="color:var(--muted);font-size:.78rem">${ago(l.created_at)}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="2"><div class="empty">No logins yet</div></td></tr>`);
+
+    h("recent-txns", d.recent_txns.length
+      ? d.recent_txns.map(t => `<tr>
+          <td>${t.from_name}</td><td>${t.to_name}</td>
+          <td style="color:var(--green);font-weight:600">₹${t.amount.toLocaleString("en-IN")}</td>
+          <td style="color:var(--muted);font-size:.75rem">${ago(t.created_at)}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="4"><div class="empty">No transactions yet</div></td></tr>`);
+
+    // ★ NEW: Render adaptive protective recommendations
+    renderRecommendations(s, d.patterns);
+
+  } catch(e) { console.error("Dashboard:", e); }
+}
+
+// ── Analytics ───────────────────────────────────────────────────────────────
+async function loadAnalytics() {
+  try {
+    const d = await safeFetchJSON(
+      await fetch(`${API}/api/threat-intel/analytics`, {headers:authHeaders()})
+    );
+
+    // Attacks per hour
+    if (hourlyChart) hourlyChart.destroy();
+    const hLabels = (d.attacks_per_hour||[]).map(x=>x.hour?x.hour.slice(11,16):"");
+    const hData   = (d.attacks_per_hour||[]).map(x=>x.count||0);
+    hourlyChart = new Chart(document.getElementById("hourly-chart"), {
+      type:"bar",
+      data:{labels:hLabels,datasets:[{label:"Attacks",data:hData,
+        backgroundColor:"rgba(248,81,73,.5)",borderColor:"#f85149",borderWidth:1}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false}},
+        scales:{x:{ticks:{color:"#8b949e",font:{size:10}}},
+                y:{ticks:{color:"#8b949e"},beginAtZero:true}}}
+    });
+
+    // Daily blocks
+    if (dailyChart) dailyChart.destroy();
+    const dLabels = (d.blocked_sessions_daily||[]).map(x=>x.date||"");
+    const dData   = (d.blocked_sessions_daily||[]).map(x=>x.count||0);
+    dailyChart = new Chart(document.getElementById("daily-blocks-chart"), {
+      type:"line",
+      data:{labels:dLabels,datasets:[{label:"Session Blocks",data:dData,
+        borderColor:"#f778ba",backgroundColor:"rgba(247,120,186,.1)",
+        fill:true,tension:.4,pointRadius:4}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false}},
+        scales:{x:{ticks:{color:"#8b949e",font:{size:10}}},
+                y:{ticks:{color:"#8b949e"},beginAtZero:true}}}
+    });
+
+    // Top endpoints table
+    h("top-endpoints-table", (d.top_honeypot_endpoints||[]).length
+      ? (d.top_honeypot_endpoints||[]).map(e => `<tr>
+          <td class="mono" style="color:var(--orange)">${escHtml(e.endpoint||"—")}</td>
+          <td class="mono" style="color:var(--red);font-weight:700">${e.hits||0}</td>
+          <td style="font-size:.75rem;color:var(--muted)">${ago(e.last_hit)}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="3"><div class="empty">No honeypot hits yet</div></td></tr>`);
+
+    // Risk distribution donut — uses tag_distribution from atk_sessions (actual live counts)
+    if (riskChart) riskChart.destroy();
+    const td = d.tag_distribution || {};
+    riskChart = new Chart(document.getElementById("risk-chart"), {
+      type:"doughnut",
+      data:{
+        labels:["LEGIT","MONITORED","THROTTLED","SHADOW"],
+        datasets:[{
+          data:[td["LEGIT"]||0, td["MONITORED"]||0, td["THROTTLED"]||0, td["SHADOW"]||0],
+          backgroundColor:["#3fb950","#388bfd","#d29922","#f85149"],
+          borderWidth:0,hoverOffset:5
+        }]
+      },
+      options:{responsive:true,maintainAspectRatio:false,cutout:"60%",
+        plugins:{legend:{position:"right",labels:{color:"#8b949e",font:{size:11},boxWidth:10,padding:8}}}}
+    });
+
+  } catch(e) { console.error("Analytics:", e); }
+}
+
+// ── Attack Log ──────────────────────────────────────────────────────────────
+async function loadAttacks() {
+  try {
+    const r = await fetch(`${API}/api/admin/attack-log?limit=200`, {headers:authHeaders()});
+    if (!r.ok) {
+      h("attack-log",`<tr><td colspan="7" style="color:var(--red);padding:1rem">Error ${r.status}</td></tr>`);
+      return;
+    }
+    const d = await safeFetchJSON(r);
+    h("attack-log", d.length
+      ? d.map(a => `<tr${a.session_triggered?' style="background:rgba(247,120,186,.05)"':''}>
+          <td class="mono ip">${a.ip}</td>
+          <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;font-size:.79rem"
+              title="${escHtml(a.username)}">${escHtml(a.username)}</td>
+          <td>${tag(a.pattern)}</td>
+          <td>${riskBar(a.risk_score||0)}</td>
+          <td style="font-size:.73rem">${escHtml(a.action_taken||"Monitoring")}</td>
+          <td style="font-size:.73rem;color:var(--muted)">${a.platform||"—"}</td>
+          <td style="font-size:.75rem;color:var(--muted)">${a.country||"—"}</td>
+          <td style="font-size:.73rem;color:var(--muted);white-space:nowrap">${fmtTime(a.timestamp)}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="8"><div class="empty">No attacks logged yet.<br>Hit the honeypot or run: python run_demo_attacks.py</div></td></tr>`);
+  } catch(e) { console.error("Attacks:", e); }
+}
+
+// ── Session Blocks ───────────────────────────────────────────────────────────
+async function loadSessionBlocks() {
+  try {
+    // ★ FIX: pull SHADOW/THROTTLED/MONITORED counts from atk_sessions (via stats),
+    // NOT from blocked_sessions filtered by risk_score.
+    // blocked_sessions only records soft-lock events (always risk≥80), so filtering
+    // by risk range always yields 0 for throttled/monitored bands.
+    const [r, statsR] = await Promise.all([
+      fetch(`${API}/api/threat-intel/blocked-sessions`, {headers:authHeaders()}),
+      fetch(`${API}/api/honeypot/stats`)
+    ]);
+    if (!r.ok) {
+      h("session-blocks-table", `<tr><td colspan="7" style="color:var(--red);padding:1rem">
+        Error ${r.status} — make sure your API is updated to v4</td></tr>`);
+      return;
+    }
+    const d     = await safeFetchJSON(r);
+    const stats = statsR.ok ? await safeFetchJSON(statsR) : {};
+    document.getElementById("badge-sessions").textContent = d.length;
+
+    // ★ FIX: Use real session tag counts from atk_sessions, not risk_score bands
+    const tags = stats.session_tags || {};
+    h("ss-blocked",  tags.shadow    ?? d.filter(x=>(x.risk_score||0)>=80).length);
+    h("ss-throttle", tags.throttled ?? 0);
+    h("ss-monitored", tags.monitored ?? 0);
+
+    h("session-blocks-table", d.length
+      ? d.map(b => {
+          const sessId  = b.attacker_session || "—";
+          const reason  = b.reason || "Session lock";
+          const status  = b.status || "Blocked";
+          const action  = b.action || "Session Invalidated";
+          // ★ Show PROBE badge for non-existent accounts
+          const userBadge = b.user_exists === false
+            ? `<span style="font-size:.65rem;background:#78350f;color:#fde68a;border-radius:3px;padding:.1rem .35rem;margin-left:.3rem;">PROBE</span>`
+            : "";
+          return `<tr>
+            <td class="mono" style="color:var(--cyan);font-size:.76rem">${sessId}</td>
+            <td><strong style="color:var(--pink)">@${escHtml(b.username)}</strong>${userBadge}<br>
+                <span style="font-size:.73rem;color:var(--muted)">${escHtml(b.name||'')}</span></td>
+            <td>${riskBar(b.risk_score||0)}</td>
+            <td style="font-size:.75rem;max-width:160px;overflow:hidden;text-overflow:ellipsis;
+                        color:var(--muted)">${escHtml(reason)}</td>
+            <td>${statusTag(status)}</td>
+            <td style="font-size:.73rem;color:var(--muted)">${escHtml(action)}</td>
+            <td style="font-size:.73rem;color:var(--muted);white-space:nowrap">${fmtTime(b.blocked_at)}</td>
+            <td style="white-space:nowrap">
+              <button class="btn-view"   data-sid="${escHtml(sessId)}" data-un="${escHtml(b.username)}" onclick="viewSessionBtn(this)">View</button>
+              <button class="btn-lift"   data-sid="${escHtml(sessId)}" data-un="${escHtml(b.username)}" onclick="liftBtn(this)" title="Clear this session block. The attacker session resets to MONITORED.">Unblock</button>
+              <button class="btn-extend" data-sid="${escHtml(sessId)}" data-un="${escHtml(b.username)}" onclick="extendBtn(this)" title="Keep this block active for 24 more hours.">+24h</button>
+            </td>
+          </tr>`;
+        }).join("")
+      : `<tr><td colspan="7"><div class="empty">No active session blocks</div></td></tr>`);
+  } catch(e) { console.error("SessionBlocks:", e); }
+}
+
+// ── Session Detail Modal ─────────────────────────────────────────────────────
+async function viewSession(sessId, username) {
+  if (sessId === "—" || !sessId) {
+    toast("No attacker session ID available for this block", "fail"); return;
+  }
+  document.getElementById("sess-modal-title").textContent = `Session: ${sessId} — @${username}`;
+  document.getElementById("sess-modal-body").innerHTML = "<div class='empty'>Loading...</div>";
+  document.getElementById("sess-detail-modal").classList.add("open");
+  try {
+    // Fetch session detail + risk history in parallel
+    const [dr, rhr] = await Promise.all([
+      fetch(`${API}/api/threat-intel/session/${sessId}`, {headers:authHeaders()}),
+      fetch(`${API}/api/threat-intel/risk-history/${sessId}`, {headers:authHeaders()})
+    ]);
+    const d   = await safeFetchJSON(dr);
+    const rh  = rhr.ok ? await safeFetchJSON(rhr) : {history:[]};
+
+    const sess = d.session || {};
+    const events  = d.events  || [];
+    const payloads = d.payloads || [];
+    const triggers = d.risk_triggers || sess.risk_triggers || [];
+    const isShadow = (d.session_tag || sess.session_tag) === "SHADOW";
+
+    // Risk breakdown
+    const breakdownHtml = triggers.length
+      ? `<div class="risk-breakdown">
+          ${triggers.map(t => `
+            <div class="risk-row">
+              <span class="trigger-name">${escHtml(String(t.trigger||"").replace(/_/g," "))}</span>
+              <span class="trigger-score">+${t.score||0}</span>
+            </div>`).join("")}
+          <div class="risk-row" style="border-top:1px solid var(--border);margin-top:.3rem;padding-top:.5rem;font-weight:700">
+            <span style="color:var(--text)">Total Risk Score</span>
+            <span class="trigger-score" style="font-size:1rem">${d.risk_score||0}/100</span>
+          </div>
+        </div>`
+      : `<div class="empty" style="padding:.8rem">No risk trigger data</div>`;
+
+    // Risk history sparkline
+    const rhHistory = (rh.history || []).slice(-20);  // last 20 events
+    const rhHtml = rhHistory.length >= 2
+      ? `<div style="margin-bottom:1.2rem;">
+          <div style="font-size:.88rem;font-weight:600;margin-bottom:.7rem;color:var(--muted);
+                      text-transform:uppercase;letter-spacing:.05em;">📈 Risk Score History</div>
+          <canvas id="risk-history-chart" height="80" style="width:100%;max-width:100%"></canvas>
+         </div>`
+      : "";
+
+    // Payload viewer
+    const payloadHtml = payloads.length
+      ? payloads.map(p => `
+          <div class="payload-label">${escHtml(p.event||"")} · ${ago(p.timestamp)}</div>
+          <div class="payload-box">${escHtml(p.payload||"")}</div>`).join("")
+      : `<div style="color:var(--muted);font-size:.82rem;padding:.5rem 0">No suspicious payloads captured</div>`;
+
+    // Timeline
+    const tlHtml = events.length
+      ? `<div class="timeline">
+          ${events.map(e => {
+            const isDanger  = e.event==="session_invalidated"||e.event==="honeypot_endpoint_access";
+            const isWarn    = e.event==="login_attempt"&&(e.detail||"").includes("sql");
+            const isSuccess = e.event==="session_started";
+            const cls = isDanger?"danger":isWarn?"warn":isSuccess?"success":"";
+            return `<div class="tl-item ${cls}">
+              <div class="tl-time">${fmtTime(e.timestamp)}</div>
+              <div class="tl-event">${escHtml((e.event||"").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase()))}</div>
+              <div class="tl-detail">${escHtml(e.detail||"")}</div>
+              ${e.payload?`<div class="tl-payload">${escHtml(e.payload)}`:""}
+            </div>`;
+          }).join("")}
+        </div>`
+      : `<div class="empty" style="padding:.8rem">No timeline events</div>`;
+
+    // Pattern diversity info
+    const patterns = d.pattern_diversity || sess.pattern_diversity || [];
+    const patternHtml = patterns.length
+      ? patterns.map(p => `<span style="background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.3);
+            color:#f85149;border-radius:4px;padding:.1rem .45rem;font-size:.73rem;margin:.1rem .2rem .1rem 0;
+            display:inline-block;">${escHtml(p.replace(/_/g," "))}</span>`).join("")
+      : `<span style="color:var(--muted);font-size:.82rem">None detected</span>`;
+
+    document.getElementById("sess-modal-body").innerHTML = `
+      <!-- Basic Info -->
+      <div style="margin-bottom:1.2rem;">
+        <div style="font-size:.88rem;font-weight:600;margin-bottom:.7rem;color:var(--muted);
+                    text-transform:uppercase;letter-spacing:.05em;">Session Information</div>
+        <div class="detail-grid">
+          <div class="detail-item"><div class="detail-label">Session ID</div>
+            <div class="detail-value mono" style="color:var(--cyan)">${sessId}</div></div>
+          <div class="detail-item"><div class="detail-label">Target Account</div>
+            <div class="detail-value" style="color:var(--pink)">@${username}</div></div>
+          <div class="detail-item"><div class="detail-label">IP Addresses Seen</div>
+            <div class="detail-value mono" style="color:var(--yellow);font-size:.82rem">
+              ${(sess.ips_seen||[]).join(", ")||"—"}</div></div>
+          <div class="detail-item"><div class="detail-label">Platform / Browser</div>
+            <div class="detail-value">${sess.platform||"Unknown"} / ${sess.browser||"Unknown"}</div></div>
+          <div class="detail-item"><div class="detail-label">Accept-Language</div>
+            <div class="detail-value mono" style="font-size:.82rem">${sess.accept_language||"—"}</div></div>
+          <div class="detail-item"><div class="detail-label">Login Attempts</div>
+            <div class="detail-value mono" style="color:var(--red)">${sess.hit_count||0}</div></div>
+          <div class="detail-item"><div class="detail-label">Session Duration</div>
+            <div class="detail-value">${fmtDuration(d.duration_sec)}</div></div>
+          <div class="detail-item"><div class="detail-label">Status / Action</div>
+            <div class="detail-value">${statusTag(d.status)} ${escHtml(d.action||"")}</div></div>
+        </div>
+        <div style="margin-top:.8rem;">
+          <div style="font-size:.76rem;color:var(--muted);margin-bottom:.35rem;font-weight:600;
+                      text-transform:uppercase;letter-spacing:.04em;">Attack Patterns Detected</div>
+          <div>${patternHtml}</div>
+        </div>
+      </div>
+
+      <!-- Risk History Chart -->
+      ${rhHtml}
+
+      <!-- Risk Breakdown -->
+      <div style="margin-bottom:1.2rem;">
+        <div style="font-size:.88rem;font-weight:600;margin-bottom:.7rem;color:var(--muted);
+                    text-transform:uppercase;letter-spacing:.05em;"> Risk Breakdown</div>
+        <div style="margin-bottom:.7rem;display:flex;align-items:center;gap:1rem;">
+          ${riskBar(d.risk_score||0)}
+          <span style="color:var(--muted);font-size:.8rem">
+            ${d.risk_score>=80?"Session Invalidated":d.risk_score>=60?"Throttled":
+              d.risk_score>=40?"Monitored":"Monitoring"}
+          </span>
+        </div>
+        ${breakdownHtml}
+      </div>
+
+      <!-- Payloads -->
+      <div style="margin-bottom:1.2rem;">
+        <div style="font-size:.88rem;font-weight:600;margin-bottom:.7rem;color:var(--muted);
+                    text-transform:uppercase;letter-spacing:.05em;"> Attack Payloads</div>
+        ${payloadHtml}
+      </div>
+
+      <!-- Timeline -->
+      <div style="margin-bottom:.5rem;">
+        <div style="font-size:.88rem;font-weight:600;margin-bottom:.9rem;color:var(--muted);
+                    text-transform:uppercase;letter-spacing:.05em;"> Activity Timeline</div>
+        ${tlHtml}
+      </div>
+
+      <!-- Admin Actions -->
+      <div style="border-top:1px solid var(--border);padding-top:1rem;margin-top:.5rem;
+                  display:flex;gap:.7rem;flex-wrap:wrap;align-items:center;">
+        ${isShadow
+          ? `<button class="btn-lift" style="background:rgba(248,81,73,.15);border-color:rgba(248,81,73,.4);color:#f85149;"
+               onclick="releaseShadow('${sessId}');closeSessModal();">
+               ⚡ Release from SHADOW → THROTTLED
+             </button>`
+          : `<button class="btn-lift" onclick="liftSessionBlock('${username}');closeSessModal();">✓ Unblock User</button>`
+        }
+        <button class="btn-extend" onclick="extendBlock('${username}');">+24h Block</button>
+        ${isShadow ? `<span style="font-size:.74rem;color:var(--muted);">
+          SHADOW sessions never decay automatically. Releasing moves them to THROTTLED (risk 70).
+        </span>` : ""}
+      </div>`;
+
+    // Render risk history chart after DOM is updated
+    if (rhHistory.length >= 2) {
+      requestAnimationFrame(() => {
+        const ctx = document.getElementById("risk-history-chart");
+        if (!ctx) return;
+        const labels = rhHistory.map((h,i) => h.trigger ? h.trigger.replace(/_/g," ") : `#${i+1}`);
+        const data   = rhHistory.map(h => h.score || 0);
+        new Chart(ctx, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [{
+              label: "Risk Score",
+              data,
+              borderColor: "#f85149",
+              backgroundColor: "rgba(248,81,73,.1)",
+              fill: true,
+              tension: .35,
+              pointRadius: 4,
+              pointBackgroundColor: data.map(v => v>=80?"#f85149":v>=60?"#d29922":"#388bfd"),
+              pointBorderColor: "transparent",
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: "#8b949e", font: { size: 9 }, maxRotation: 35 } },
+              y: { min: 0, max: 100, ticks: { color: "#8b949e", stepSize: 20 },
+                   grid: { color: "rgba(139,148,158,.15)" } }
+            },
+            annotation: { annotations: [{
+              type: "line", yMin: 80, yMax: 80,
+              borderColor: "#f85149", borderWidth: 1, borderDash: [4,4]
+            }]}
+          }
+        });
+      });
+    }
+
+  } catch(e) {
+    document.getElementById("sess-modal-body").innerHTML =
+      `<div class="empty">Failed to load session detail: ${escHtml(e.message)}</div>`;
+  }
+}
+
+function closeSessModal() {
+  document.getElementById("sess-detail-modal").classList.remove("open");
+}
+
+async function releaseShadow(sessId) {
+  if (!confirm(`Release session ${sessId} from SHADOW mode?\n\nThis moves the attacker to THROTTLED (risk 70) with jitter delays.\nSHADOW sessions never decay automatically — use this only when you\nwant to observe if the attacker continues after losing decoy access.`)) return;
+  try {
+    const r = await fetch(`${API}/api/threat-intel/release-shadow`, {
+      method:"POST", headers:{...authHeaders(),"Content-Type":"application/json"},
+      body: JSON.stringify({session_id: sessId})
+    });
+    const d = await r.json();
+    if (!r.ok) { toast(d.error || "Release failed", "fail"); return; }
+    toast(`✓ ${sessId} released → THROTTLED`);
+    loadSessionBlocks();
+  } catch(e) { toast("Cannot reach server", "fail"); }
+}
+
+// ── Data-attribute button wrappers (safe for any username including SQL payloads) ─
+function viewSessionBtn(btn)  { viewSession(btn.dataset.sid, btn.dataset.un); }
+function liftBtn(btn)         { liftSessionBlock(btn.dataset.un, btn.dataset.sid); }
+function whiteBtn(btn)        { whitelistSession(btn.dataset.un, btn.dataset.sid); }
+function extendBtn(btn)       { extendBlock(btn.dataset.un, btn.dataset.sid); }
+
+// ── Session block actions ─────────────────────────────────────────────────
+async function liftSessionBlock(username, sessId) {
+  if (!confirm(`Unblock @${username}?\n\nThis clears the session block and any soft-lock.`)) return;
+  try {
+    const body = sessId && sessId !== '—' ? {username, session_id: sessId} : {username};
+    const r = await fetch(`${API}/api/threat-intel/unblock-session`, {
+      method:"POST", headers:authHeaders(), body:JSON.stringify(body)
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(d.error || "Unblock failed", "fail"); return; }
+    toast(`✓ Session block lifted for @${username}`);
+    loadSessionBlocks(); loadDashboard(); loadCustomers();
+  } catch(e) { toast("Server error — is the API running?", "fail"); }
+}
+
+async function whitelistSession(username, sessId) {
+  if (!confirm(`Mark this block as a FALSE POSITIVE?\n\n• The session block is cleared\n• This username is whitelisted (won't trigger blocks again)\n• Use this if a legitimate user was incorrectly flagged\n\nDifference from Unblock:\n  Unblock = attacker was real, manually releasing them\n  False+ = our system made a mistake, clearing with no record`)) return;
+  try {
+    const body = sessId && sessId !== '—' ? {username, session_id: sessId} : {username};
+    const r = await fetch(`${API}/api/threat-intel/whitelist-session`, {
+      method:"POST", headers:authHeaders(), body:JSON.stringify(body)
+    });
+    await safeFetchJSON(r);
+    toast(`✓ @${username} whitelisted as false positive — block cleared`);
+    loadSessionBlocks(); loadDashboard();
+  } catch(e) { toast(e.message || "Failed", "fail"); }
+}
+
+async function extendBlock(username, sessId) {
+  if (!confirm(`Extend the session block for @${username} by 24 hours?\n\nThis keeps the attacker trapped in the fake admin world for another day.`)) return;
+  try {
+    const body = sessId && sessId !== '—' ? {username, session_id: sessId, hours: 24} : {username, hours: 24};
+    const r = await fetch(`${API}/api/threat-intel/extend-block`, {
+      method:"POST", headers:authHeaders(), body:JSON.stringify(body)
+    });
+    await safeFetchJSON(r);
+    toast(`✓ Block extended +24h for @${username}`);
+  } catch(e) { toast(e.message || "Failed", "fail"); }
+}
+
+// ── Honeypot Trap Hits ────────────────────────────────────────────────────
+async function loadHoneypotHits() {
+  try {
+    const r = await fetch(`${API}/api/threat-intel/honeypot-hits`, {headers:authHeaders()});
+    if (!r.ok) {
+      h("honeypot-hits-table",`<tr><td colspan="4" style="color:var(--red);padding:1rem">Error ${r.status}</td></tr>`);
+      return;
+    }
+    const d = await safeFetchJSON(r);
+    document.getElementById("badge-honeypot").textContent = d.reduce((s,x)=>s+(x.count||0),0);
+    h("honeypot-hits-table", d.length
+      ? d.map(e => `<tr>
+          <td class="mono" style="color:var(--orange)">${escHtml(e.endpoint||"—")}</td>
+          <td class="mono" style="color:var(--red);font-weight:700">${e.count||0}</td>
+          <td style="font-size:.78rem;color:var(--yellow)">+25 risk/hit</td>
+          <td style="font-size:.75rem;color:var(--muted)">${ago(e.last_hit)}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="4"><div class="empty">No honeypot trap hits yet</div></td></tr>`);
+  } catch(e) { console.error("HoneypotHits:", e); }
+}
+
+// ── ML Results ───────────────────────────────────────────────────────────────
+async function loadML() {
+  try {
+    const d = await safeFetchJSON(
+      await fetch(`${API}/api/threat-intel/ml-results`, {headers:authHeaders()})
+    );
+    const newest = d.reduce((best, row) =>
+      !best || new Date(row.analyzed_at || 0) > new Date(best.analyzed_at || 0) ? row : best, null);
+    h("ml-anomaly-count", d.filter(m => m.is_anomaly).length);
+    h("ml-training-count", newest?.training_samples ?? "—");
+    h("ml-history-window", newest?.training_history_h ? `${newest.training_history_h}h` : "—");
+    h("ml-table", d.length
+      ? d.map(m => {
+          const bc  = m.is_anomaly ? "var(--red)" : "var(--green)";
+          const pct = Math.max(0,Math.min(100,((-m.anomaly_score+0.3)/0.6)*100)).toFixed(0);
+
+          // ★ v7: build countermeasures sub-row for anomalies
+          const cms = m.countermeasures || [];
+          const cmsHtml = cms.length ? `
+            <tr style="background:rgba(220,38,38,.03);border-top:none;">
+              <td colspan="6" style="padding:.5rem 1.2rem 1rem;">
+                <div style="font-size:.75rem;font-weight:600;color:#f87171;margin-bottom:.4rem;letter-spacing:.04em;">
+                  🛡 COUNTERMEASURES (${cms.length})
+                </div>
+                <div style="display:flex;flex-direction:column;gap:.35rem;">
+                  ${cms.map(c => {
+                    const col = c.priority === "critical" ? "#f87171"
+                              : c.priority === "high"     ? "#fb923c"
+                              : c.priority === "medium"   ? "#fbbf24"
+                              : "var(--muted)";
+                    return `<div style="display:flex;gap:.6rem;align-items:flex-start;">
+                      <span style="font-size:.68rem;font-weight:700;color:${col};
+                                   background:rgba(255,255,255,.05);border:1px solid ${col};
+                                   border-radius:4px;padding:.1rem .35rem;min-width:52px;
+                                   text-align:center;text-transform:uppercase;margin-top:.05rem;flex-shrink:0;">
+                        ${c.priority}
+                      </span>
+                      <div>
+                        <span style="font-size:.8rem;font-weight:600;color:var(--fg);">${c.action}</span>
+                        <span style="font-size:.76rem;color:var(--muted);margin-left:.4rem;">${c.detail}</span>
+                      </div>
+                    </div>`;
+                  }).join("")}
+                </div>
+              </td>
+            </tr>` : "";
+
+          return `<tr>
+            <td class="mono ip">${m.fingerprint || m.ip || "unknown"}</td>
+            <td class="mono">${m.attempt_count}</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:.5rem">
+                <div style="width:70px;height:6px;background:var(--card2);border-radius:3px;overflow:hidden">
+                  <div style="width:${pct}%;height:100%;background:${bc};border-radius:3px;"></div>
+                </div>
+                <span class="mono" style="font-size:.75rem;color:var(--muted)">${m.anomaly_score.toFixed(3)}</span>
+              </div>
+            </td>
+            <td class="mono" style="color:var(--muted)">${(m.admin_ratio*100).toFixed(0)}%</td>
+            <td class="mono" style="color:var(--muted)">${((m.sql_ratio||0)*100).toFixed(0)} / ${((m.xss_ratio||0)*100).toFixed(0)}%</td>
+            <td>${m.is_anomaly
+              ? `<span style="color:var(--red);font-weight:600"> Anomaly</span>${cms.length ? ` <span style="font-size:.7rem;color:var(--muted)">${cms.length} fix${cms.length>1?'es':''}</span>` : ''}`
+              : '<span style="color:var(--green)">✓ Normal</span>'}</td>
+          </tr>${cmsHtml}`;
+        }).join("")
+      : `<tr><td colspan="6"><div class="empty">No ML results yet.<br>Run: cd honeypot_api && python ml_analyser.py</div></td></tr>`);
+  } catch(e) { console.error("ML:", e); }
+}
+
+// ── Customers ─────────────────────────────────────────────────────────────────
+async function loadCustomers() {
+  try {
+    const r = await fetch(`${API}/api/admin/customers`, {headers:authHeaders()});
+    if (!r.ok) {
+      h("customers-table",`<tr><td colspan="9" style="color:var(--red);padding:1rem">Error ${r.status}</td></tr>`);
+      return;
+    }
+    allCustomers = await safeFetchJSON(r);
+    document.getElementById("cust-count").textContent = `${allCustomers.length} accounts`;
+    renderCustomers(allCustomers);
+  } catch(e) { console.error("Customers:", e); }
+}
+
+function renderCustomers(list) {
+  h("customers-table", list.length
+    ? list.map(c => {
+        const blocked = c.soft_locked;   // ★ FIX: was c.session_blocked (v4 name), API now returns soft_locked
+        return `<tr class="${blocked?'locked-row':''}">
+          <td><strong>${c.name}</strong></td>
+          <td class="mono" style="color:var(--blue)">@${c.username}</td>
+          <td class="email-cell">${c.email}</td>
+          <td class="mono">${c.account_no}</td>
+          <td style="color:var(--green);font-weight:600">₹${c.balance.toLocaleString("en-IN")}</td>
+          <td class="mono">${c.txn_count}</td>
+          <td style="font-size:.75rem;color:var(--muted)">${ago(c.last_login)}</td>
+          <td>${blocked
+            ? '<span class="tag tblock">🔒 Locked</span>'
+            : '<span class="tag ta">✓ Active</span>'}</td>
+          <td><button class="btn-view" onclick="viewCustomer('${c.id}','${c.name}')">View</button></td>
+        </tr>`;
+      }).join("")
+    : `<tr><td colspan="9"><div class="empty">No customers registered yet</div></td></tr>`);
+}
+
+function filterCustomers() {
+  const q = document.getElementById("cust-search").value.toLowerCase();
+  renderCustomers(allCustomers.filter(c =>
+    c.name.toLowerCase().includes(q) ||
+    c.username.toLowerCase().includes(q) ||
+    c.email.toLowerCase().includes(q)
+  ));
+}
+
+async function viewCustomer(id, name) {
+  document.getElementById("modal-title").textContent = name;
+  document.getElementById("modal-body").innerHTML = "<div class='empty'>Loading...</div>";
+  document.getElementById("cust-modal").classList.add("open");
+  try {
+    const d  = await safeFetchJSON(await fetch(`${API}/api/admin/customer/${id}`, {headers:authHeaders()}));
+    const u  = d.user;
+    const sb = d.soft_lock;   // ★ FIX: was d.session_block (v4 name), API now returns soft_lock
+
+    const sessBlockHtml = sb
+      ? `<div class="sess-block-banner">
+           <div class="sess-block-text">
+             🔒 <strong>Account Session Locked</strong><br>
+             ${escHtml(sb.reason||'Targeted by attacker — sessions terminated for protection.')}<br>
+             <span style="font-size:.76rem;opacity:.8">Blocked ${ago(sb.blocked_at)} · ${sb.sessions_killed||0} sessions killed</span>
+           </div>
+           <button class="btn-unblock-sess" onclick="liftSessionBlock('${u.username}');closeModal();">Lift Block</button>
+         </div>` : '';
+
+    document.getElementById("modal-body").innerHTML = `
+      ${sessBlockHtml}
+      <div class="detail-grid">
+        <div class="detail-item"><div class="detail-label">Full Name</div><div class="detail-value">${u.name}</div></div>
+        <div class="detail-item"><div class="detail-label">Username</div><div class="detail-value" style="color:var(--blue)">@${u.username}</div></div>
+        <div class="detail-item"><div class="detail-label">Email</div><div class="detail-value" style="color:var(--blue)">${u.email}</div></div>
+        <div class="detail-item"><div class="detail-label">Account No</div><div class="detail-value" style="font-family:monospace">${u.account_no}</div></div>
+        <div class="detail-item"><div class="detail-label">Balance</div><div class="detail-value" style="color:var(--green)">₹${u.balance.toLocaleString("en-IN")}</div></div>
+        <div class="detail-item"><div class="detail-label">Joined</div><div class="detail-value" style="font-size:.85rem">${new Date(u.created_at).toLocaleDateString("en-IN",{year:"numeric",month:"long",day:"numeric"})}</div></div>
+      </div>
+      <div style="font-size:.88rem;font-weight:600;margin-bottom:.7rem;">Recent Transactions (${d.transactions.length})</div>
+      <table style="margin-bottom:1.2rem">
+        <thead><tr><th>Type</th><th>With</th><th>Amount</th><th>Date</th></tr></thead>
+        <tbody>
+        ${d.transactions.length
+          ? d.transactions.map(t => {
+              const out = t.from_account === u.account_no;
+              return `<tr>
+                <td><span style="color:${out?"var(--red)":"var(--green)"}">${out?"OUT":"IN"}</span></td>
+                <td>${out?t.to_name:t.from_name}</td>
+                <td style="color:${out?"var(--red)":"var(--green)"};font-weight:600">
+                  ${out?"-":"+"}₹${t.amount.toLocaleString("en-IN")}</td>
+                <td style="font-size:.75rem;color:var(--muted)">${ago(t.created_at)}</td>
+              </tr>`;}).join("")
+          : `<tr><td colspan="4"><div class="empty">No transactions</div></td></tr>`}
+        </tbody>
+      </table>
+      <div style="font-size:.88rem;font-weight:600;margin-bottom:.7rem;">Login Sessions (${d.sessions.length})</div>
+      <table>
+        <thead><tr><th>When</th><th>Status</th></tr></thead>
+        <tbody>
+        ${d.sessions.length
+          ? d.sessions.map(s => `<tr>
+              <td style="font-size:.78rem;color:var(--muted)">${ago(s.created_at)}</td>
+              <td><span style="color:${s.active?"var(--green)":"var(--muted)"}">
+                ${s.active?"● Active":"○ Ended"}
+                ${s.terminated_by==="session_lock"?' <span style="color:var(--red);font-size:.7rem">[force-terminated]</span>':''}
+              </span></td>
+            </tr>`).join("")
+          : `<tr><td colspan="2"><div class="empty">No sessions</div></td></tr>`}
+        </tbody>
+      </table>`;
+  } catch(e) {
+    document.getElementById("modal-body").innerHTML = `<div class="empty">Failed to load details.</div>`;
+  }
+}
+
+function closeModal() { document.getElementById("cust-modal").classList.remove("open"); }
+
+// ── Transactions ─────────────────────────────────────────────────────────────
+async function loadTransactions() {
+  try {
+    const d = await safeFetchJSON(
+      await fetch(`${API}/api/admin/transactions?limit=100`, {headers:authHeaders()})
+    );
+    h("txn-table", d.length
+      ? d.map(t => `<tr>
+          <td>${t.from_name}</td><td>${t.to_name}</td>
+          <td class="mono" style="color:var(--muted)">${t.from_account}</td>
+          <td class="mono" style="color:var(--muted)">${t.to_account}</td>
+          <td style="color:var(--green);font-weight:600">₹${t.amount.toLocaleString("en-IN")}</td>
+          <td style="font-size:.75rem;color:var(--muted);white-space:nowrap">${ago(t.created_at)}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="6"><div class="empty">No transactions yet</div></td></tr>`);
+  } catch(e) { console.error("Txns:", e); }
+}
+
+// ── Admin Account Management (superadmin only) ────────────────────────────────
+async function refreshAdminList(btn) {
+  const orig = btn.textContent;
+  btn.textContent = "Loading…";
+  btn.disabled = true;
+  await loadAdminAccounts();
+  btn.textContent = orig;
+  btn.disabled = false;
+}
+
+async function loadAdminAccounts() {
+  try {
+    const r = await fetch(`${API}/api/admin/list-admins`, {headers: authHeaders()});
+    if (r.status === 403) {
+      h("admin-accounts-table", `<tr><td colspan="7" style="color:var(--red);padding:1rem">
+        Superadmin access required.</td></tr>`);
+      return;
+    }
+    const d = await safeFetchJSON(r);
+    const rows = (d.admins || []).filter(a => a.active !== false).map(a => {
+      const isEnv    = a.source === "env";
+      const roleBadge = {
+        superadmin: `<span style="background:#7c3aed22;color:#a78bfa;border:1px solid #7c3aed44;
+                     padding:.15rem .5rem;border-radius:4px;font-size:.72rem;font-weight:700;">SUPERADMIN</span>`,
+        analyst:    `<span style="background:#065f4622;color:#34d399;border:1px solid #065f4644;
+                     padding:.15rem .5rem;border-radius:4px;font-size:.72rem;font-weight:700;">ANALYST</span>`,
+        viewer:     `<span style="background:#1e3a5f22;color:#60a5fa;border:1px solid #1e3a5f44;
+                     padding:.15rem .5rem;border-radius:4px;font-size:.72rem;font-weight:700;">VIEWER</span>`,
+      }[a.role] || a.role;
+      const deleteBtn = isEnv
+        ? `<span style="font-size:.72rem;color:var(--muted)">Protected</span>`
+        : `<button onclick="doDeleteAdmin('${a.username}')"
+             style="background:#ef444422;color:#f87171;border:1px solid #ef444433;
+                    padding:.2rem .6rem;border-radius:4px;font-size:.72rem;cursor:pointer;">
+             🗑 Remove</button>`;
+      return `<tr>
+        <td class="mono" style="font-weight:600">${a.username}${isEnv ? ' <span style="font-size:.68rem;color:var(--muted)">(env)</span>' : ''}</td>
+        <td>${roleBadge}</td>
+        <td style="font-size:.75rem;color:var(--muted)">${a.source || "db"}</td>
+        <td style="font-size:.75rem;color:var(--muted)">${a.created_by || "—"}</td>
+        <td style="font-size:.75rem;color:var(--muted)">${a.created_at ? ago(a.created_at) : "—"}</td>
+        <td style="color:${a.active ? 'var(--green)' : 'var(--red)'}">${a.active ? "✓ Active" : "✗ Inactive"}</td>
+        <td>${deleteBtn}</td>
+      </tr>`;
+    }).join("");
+    h("admin-accounts-table", rows || `<tr><td colspan="7"><div class="empty">No admin accounts found</div></td></tr>`);
+  } catch(e) { console.error("AdminAccounts:", e); }
+}
+
+async function doCreateAdmin() {
+  const un    = document.getElementById("new-admin-user").value.trim();
+  const name  = document.getElementById("new-admin-name").value.trim();
+  const email = document.getElementById("new-admin-email").value.trim();
+  const pw    = document.getElementById("new-admin-pass").value;
+  const role  = document.getElementById("new-admin-role").value;
+  const msg   = document.getElementById("create-admin-msg");
+
+  msg.style.display = "none";
+  if (!un || !pw)    { showMsg(msg, "Username and password are required.", "red"); return; }
+  if (!name)         { showMsg(msg, "Full name is required.", "red"); return; }
+  if (!email || !email.includes("@")) { showMsg(msg, "A valid email is required for OTP alerts.", "red"); return; }
+  if (pw.length < 10){ showMsg(msg, "Password must be at least 10 characters.", "red"); return; }
+
+  try {
+    const r = await fetch(`${API}/api/admin/create-admin`, {
+      method: "POST", headers: {...authHeaders(), "Content-Type": "application/json"},
+      body: JSON.stringify({username: un, password: pw, role, name, email, phone: ""})
+    });
+    const d = await safeFetchJSON(r);
+    if (r.ok) {
+      showMsg(msg, `✓ Admin '${d.username}' created — OTP alerts will go to ${email}`, "green");
+      document.getElementById("new-admin-user").value  = "";
+      document.getElementById("new-admin-name").value  = "";
+      document.getElementById("new-admin-email").value = "";
+      document.getElementById("new-admin-pass").value  = "";
+      loadAdminAccounts();
+    } else {
+      showMsg(msg, `✗ ${d.error || "Failed to create account"}`, "red");
+    }
+  } catch(e) { showMsg(msg, "Server error — is the API running?", "red"); }
+}
+
+async function doDeleteAdmin(username) {
+  if (!confirm(`Remove admin '${username}'? Their active sessions will be revoked immediately.`)) return;
+  try {
+    const r = await fetch(`${API}/api/admin/delete-admin/${username}`, {
+      method: "DELETE", headers: authHeaders()
+    });
+    const d = await safeFetchJSON(r);
+    if (r.ok) { toast(`✓ ${d.message}`, "ok"); loadAdminAccounts(); }
+    else       { toast(`✗ ${d.error || "Failed"}`, "err"); }
+  } catch(e) { toast("Server error", "err"); }
+}
+
+function showMsg(el, text, color) {
+  const colours = {red: "#ef444422", green: "#05966922"};
+  const borders  = {red: "#ef444444", green: "#05966944"};
+  const texts    = {red: "#f87171",   green: "#34d399"};
+  el.textContent   = text;
+  el.style.display = "block";
+  el.style.background   = colours[color]  || colours.red;
+  el.style.border       = `1px solid ${borders[color] || borders.red}`;
+  el.style.color        = texts[color]    || texts.red;
+  el.style.borderRadius = "5px";
+}
+
+// ── Load All ─────────────────────────────────────────────────────────────────
+async function loadAll() {
+  await Promise.all([
+    loadDashboard(), loadAttacks(), loadSessionBlocks(),
+    loadHoneypotHits(), loadML(), loadCustomers(), loadTransactions()
+  ]);
+}
+
+// ── Boot ─────────────────────────────────────────────────────────────────────
+document.getElementById("login-screen").style.display = "flex";
+
+if (adminToken) {
+  fetch(`${API}/api/health`)
+    .then(async r => {
+      if (!r.ok) throw new Error();
+      return fetch(`${API}/api/admin/dashboard`, {headers: authHeaders()});
+    })
+    .then(r => {
+      if (r.ok) {
+        document.getElementById("login-screen").style.display = "none";
+        document.getElementById("app").classList.add("active");
+        // Restore superadmin tab if role was saved
+        if (adminRole === "superadmin") {
+          const saTab = document.getElementById("tab-adminmgmt");
+          const saSection = document.getElementById("nav-section-admin");
+          if (saTab) saTab.style.display = "flex";
+          if (saSection) saSection.style.display = "";
+        }
+        loadAll();
+      } else {
+        adminToken = ""; adminRole = "";
+        localStorage.removeItem("ops_token");
+        localStorage.removeItem("ops_role");
+      }
+    })
+    .catch(() => {
+      adminToken = ""; adminRole = "";
+      localStorage.removeItem("ops_token");
+      localStorage.removeItem("ops_role");
+    });
+}
+
+// Close modals on overlay click
+document.getElementById("cust-modal").addEventListener("click", function(e) {
+  if (e.target === this) closeModal();
+});
+document.getElementById("sess-detail-modal").addEventListener("click", function(e) {
+  if (e.target === this) closeSessModal();
+});
+
+// ★ FIX: Auto-refresh every 15 seconds so admin sees attacks in real-time
+// without having to click the Refresh button manually.
+// Only refreshes security-critical panels (not customers/transactions which rarely change).
+// ── Protective Recommendations ───────────────────────────────────────────────
+function renderRecommendations(stats, patterns) {
+  const sql   = patterns.sql_injection   || 0;
+  const xss   = patterns.xss_attempt     || 0;
+  const brute = patterns.brute_force     || 0;
+  const cred  = patterns.credential_stuffing || 0;
+  const dict  = patterns.dictionary_attack   || 0;
+  const sh    = stats.shadow_sessions    || 0;
+  const hp    = stats.honeypot_hits      || 0;
+  const sb    = stats.session_blocks     || 0;
+
+  // How we punish the attacker explanation
+  const punishHtml = `
+    <div class="punish-how">
+      <div class="punish-title">⚔️ How We Punish Attackers</div>
+      <div class="punish-row">
+        <span class="punish-badge pb-monitor">MONITORED</span>
+        <span>Risk 40–59 — session silently logged with elevated telemetry. Attacker doesn't know they're flagged.</span>
+      </div>
+      <div class="punish-row">
+        <span class="punish-badge pb-throttle">THROTTLED</span>
+        <span>Risk 60–79 — artificial jitter delay injected per response. Brute-force tools slow to a crawl.</span>
+      </div>
+      <div class="punish-row">
+        <span class="punish-badge pb-shadow">SHADOW</span>
+        <span>Risk ≥80 + 2 attack types — attacker silently moved into decoy world. They see fake data, fake transfers. Real backend never touched.</span>
+      </div>
+      <div class="punish-row">
+        <span class="punish-badge pb-softlock">SOFT LOCK</span>
+        <span>Targeted real accounts are flagged for mandatory re-authentication. No session is killed — attacker never knows we acted.</span>
+      </div>
+    </div>`;
+
+  // Build adaptive recommendations from live stats
+  const recs = [];
+
+  if (sql > 0 || xss > 0)
+    recs.push({
+      sev:"critical", icon:"💉",
+      title:"SQL & XSS Injection Detected",
+      body:`${sql} SQL injection and ${xss} XSS attempts logged. Ensure all API inputs are parameterised and output-encoded. Deploy a WAF rule to auto-block known injection signatures.`,
+      action:"Enable WAF injection ruleset — review input validation on all login endpoints"
+    });
+
+  if (brute + dict > 10)
+    recs.push({
+      sev:"critical", icon:"🔨",
+      title:"High-Volume Brute Force Active",
+      body:`${brute + dict} brute-force/dictionary attempts recorded. Enforce account lockout after 5 failures, add exponential back-off, and consider IP-level rate limiting at the load balancer.`,
+      action:"Set login rate limit: max 5 attempts / 10 min per IP"
+    });
+
+  if (cred > 0)
+    recs.push({
+      sev:"high", icon:"📋",
+      title:"Credential Stuffing from Breach Data",
+      body:`${cred} credential stuffing attempts using email:password pairs from leaked databases. Enforce MFA for all staff accounts. Subscribe to HIBP or similar breach-notification feeds.`,
+      action:"Mandate MFA for all admin & staff logins immediately"
+    });
+
+  if (sh > 0)
+    recs.push({
+      sev:"high", icon:"👻",
+      title:`${sh} Attacker${sh>1?"s":""} Currently in SHADOW Mode`,
+      body:`These sessions are isolated in the decoy environment — they see fake data. Review their attack timelines in Session Intel to identify their origin country, tools, and target accounts.`,
+      action:"Review SHADOW session timelines → export for CERT-In filing"
+    });
+
+  if (sb > 0)
+    recs.push({
+      sev:"medium", icon:"🔒",
+      title:`${sb} Account${sb>1?"s":""} Soft-Locked`,
+      body:`Targeted accounts are flagged for re-authentication on next login. Notify affected users via out-of-band channel (SMS/email) and guide them through the re-auth flow.`,
+      action:"Notify soft-locked account holders via SMS OTP channel"
+    });
+
+  if (hp > 0)
+    recs.push({
+      sev:"medium", icon:"🪤",
+      title:`${hp} Honeypot Endpoint Hit${hp>1?"s":""}`,
+      body:`Attackers are actively scanning for /.env, /phpmyadmin, /admin-debug, and similar paths. Ensure these paths return 404 on production (not 403 — 403 confirms existence). Check server logs for recon sweep source IPs.`,
+      action:"Verify production server returns 404 (not 403) for all decoy paths"
+    });
+
+  if (stats.today_attacks > 20)
+    recs.push({
+      sev:"high", icon:"📈",
+      title:"Attack Volume Spike Today",
+      body:`${stats.today_attacks} attacks today — above normal threshold. This may indicate a coordinated campaign. Consider geo-blocking high-risk ASNs and enabling under-attack mode on the CDN.`,
+      action:"Enable CDN under-attack mode — review ASN geo-block list"
+    });
+
+  // Always-present baseline hardening recs
+  recs.push({
+    sev:"low", icon:"🔑",
+    title:"Enable Hardware MFA for Admin Portal",
+    body:"The honeypot (this portal) and the real admin backend should require FIDO2/WebAuthn hardware keys for all operator logins. Passwords alone are not sufficient for privileged access.",
+    action:"Deploy FIDO2 keys for all ThreatOps operators"
+  });
+
+  recs.push({
+    sev:"low", icon:"📊",
+    title:"Forward Logs to SIEM",
+    body:"Stream attack logs to a SIEM (Splunk, Elastic SIEM, or Wazuh) for correlation rules, anomaly detection, and automated incident creation. This dashboard is your first layer — not the last.",
+    action:"Configure syslog/webhook export → SIEM ingestion pipeline"
+  });
+
+  const sevOrder = {critical:0,high:1,medium:2,low:3};
+  recs.sort((a,b) => sevOrder[a.sev] - sevOrder[b.sev]);
+
+  const recCards = recs.map(r => `
+    <div class="rec-card sev-${r.sev}">
+      <div class="rec-title">
+        ${r.icon} ${r.title}
+        <span class="rec-sev ${r.sev}">${r.sev.toUpperCase()}</span>
+      </div>
+      <div class="rec-body">${r.body}</div>
+      <div class="rec-action">→ ${r.action}</div>
+    </div>`).join("");
+
+  document.getElementById("recommendations-body").innerHTML =
+    punishHtml + `<div class="rec-grid">${recCards}</div>`;
+}
+
+// ── Auto-refresh ─────────────────────────────────────────────────────────────
+setInterval(async () => {
+  if (!adminToken) return;
+  try {
+    await Promise.all([
+      loadDashboard(),
+      loadAttacks(),
+      loadSessionBlocks(),
+      loadHoneypotHits(),
+    ]);
+  } catch(e) { /* silent — next tick will retry */ }
+}, 15000);
+</script>
+</body>
+</html>

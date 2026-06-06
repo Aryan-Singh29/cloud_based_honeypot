@@ -1,0 +1,282 @@
+BankSecure v9 - Run On Another Device / Check Setup
+====================================================
+
+This project has four parts:
+
+1. Frontend HTML pages served by Live Server
+2. Official Flask API on port 5000
+3. Honeypot / ThreatOps Flask API on port 5001
+4. MongoDB Community Server on port 27017
+
+requirements.txt installs only Python modules. It does not install Python,
+MongoDB Server, VS Code Live Server, .env files, seed data, or start the APIs.
+
+
+PART A - Check Required Tools On A Laptop
+----------------------------------------
+
+Open PowerShell and run these commands.
+
+1. Check Python:
+
+    python --version
+
+Expected:
+
+    Python 3.12.x
+
+2. Check pip:
+
+    python -m pip --version "use py"
+
+3. Check MongoDB Server service:
+
+    Get-Service MongoDB
+
+Expected if installed and running:
+
+    Status   Name     DisplayName
+    ------   ----     -----------
+    Running  MongoDB  MongoDB Server
+
+If it is installed but stopped:
+
+    Start-Service MongoDB
+
+If Get-Service says it cannot find MongoDB, install MongoDB Community Server.
+MongoDB Compass alone is not enough. Compass is only a GUI.
+
+4. Optional MongoDB shell check:
+
+    mongosh
+
+Then inside mongosh:
+
+    db.runCommand({ ping: 1 })
+
+Expected:
+
+    { ok: 1 }
+
+5. Check VS Code Live Server:
+
+    Open VS Code
+    Go to Extensions
+    Search "Live Server"
+    Confirm it is installed
+
+
+PART B - Check Python Modules In This Project
+---------------------------------------------
+
+From the project root:
+
+    cd "C:\path\to\banksecure_v9"
+
+Create and activate virtual environment:
+
+    py -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+    python -m pip install --upgrade pip
+
+If activation is blocked:
+
+    Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+
+Then activate again:
+
+    .\.venv\Scripts\Activate.ps1
+
+Install project modules:
+
+    pip install -r .\honeypot_api\requirements.txt
+    pip install -r .\official_api\requirements.txt
+
+Check important modules:
+
+    python -c "import flask, pymongo, dotenv, bcrypt; print('Core modules OK')"
+    python -c "import sklearn, numpy; print('ML modules OK')"
+
+If these commands print OK, the Python modules are installed.
+
+
+PART C - Run Full Project On The Same Laptop
+--------------------------------------------
+
+1. Confirm .env files.
+
+honeypot_api\.env should include:
+
+    MONGO_URI=mongodb://localhost:27017
+    ADMIN_USERNAME=threatops
+    ADMIN_PASSWORD=your_password_here
+    PORT=5001
+
+official_api\.env should include:
+
+    MONGO_URI=mongodb://localhost:27017
+    PORT=5000
+
+2. Seed database from project root:
+
+    python .\honeypot_api\seed.py
+
+3. Start Official API in Terminal 1:
+
+    cd "C:\path\to\banksecure_v9\official_api"
+    ..\.venv\Scripts\Activate.ps1
+    python app.py
+
+Expected:
+
+    Official API runs on http://localhost:5000
+
+4. Start Honeypot API in Terminal 2:
+
+    cd "C:\path\to\banksecure_v9\honeypot_api"
+    ..\.venv\Scripts\Activate.ps1
+    python app.py
+
+Expected:
+
+    Honeypot API runs on http://localhost:5001
+
+5. Test APIs:
+
+    curl.exe http://localhost:5000/api/health
+    curl.exe http://localhost:5001/api/health
+
+Both should return JSON.
+
+6. Open frontend with Live Server:
+
+    official_site/index.html
+    honeypot_site/index.html
+    threat_site/index.html
+
+
+PART D - Another Laptop On Same Wi-Fi Uses Your Main Laptop
+-----------------------------------------------------------
+
+Use this when only your main laptop runs the project, and another laptop only
+opens it in a browser.
+
+On the main laptop, run:
+
+    MongoDB Server
+    Official API on port 5000
+    Honeypot API on port 5001
+    Live Server on port 5500
+
+Find main laptop IP:
+
+    ipconfig
+
+Look for IPv4 Address, for example:
+
+    192.168.1.20
+
+Allow Windows Firewall inbound access for:
+
+    5000
+    5001
+    5500
+
+From the second laptop browser, open:
+
+    http://192.168.1.20:5500/official_site/index.html
+    http://192.168.1.20:5500/honeypot_site/index.html
+    http://192.168.1.20:5500/threat_site/index.html
+
+Replace 192.168.1.20 with the real IP of the main laptop.
+
+Test APIs from the second laptop browser:
+
+    http://192.168.1.20:5000/api/health
+    http://192.168.1.20:5001/api/health
+
+If these do not open, check:
+
+    Both laptops are on the same Wi-Fi/network
+    Windows Firewall allows ports 5000, 5001, 5500
+    Both Flask APIs are still running
+    Live Server is still running
+
+
+PART E - Another Laptop On Another Network
+------------------------------------------
+
+Private IPs like 192.168.x.x do not work across different networks.
+
+Recommended for demo/testing:
+
+    Use a private VPN tool such as Tailscale or ZeroTier
+
+Basic process:
+
+1. Install the VPN tool on both laptops.
+2. Log in to the same VPN/private network.
+3. Get the main laptop VPN IP, for example:
+
+    100.x.x.x
+
+4. On main laptop, keep running:
+
+    MongoDB Server
+    Official API :5000
+    Honeypot API :5001
+    Live Server :5500
+
+5. From the remote laptop, open:
+
+    http://100.x.x.x:5500/official_site/index.html
+    http://100.x.x.x:5500/honeypot_site/index.html
+    http://100.x.x.x:5500/threat_site/index.html
+
+6. Test APIs:
+
+    http://100.x.x.x:5000/api/health
+    http://100.x.x.x:5001/api/health
+
+Do not expose ports 5000, 5001, and 5500 directly to the public internet unless
+you know how to secure them. For demos, a private VPN is safer.
+
+
+PART F - Common Problems
+------------------------
+
+Problem: Frontend opens but login/dashboard shows server error.
+
+Check:
+
+    MongoDB Server is running
+    official_api/app.py is running
+    honeypot_api/app.py is running
+    .env files have correct MONGO_URI and ports
+    Database was seeded
+
+Problem: 500 error on API routes.
+
+Most common causes:
+
+    MongoDB Server is not running
+    Database was not seeded
+    .env missing ADMIN_USERNAME or ADMIN_PASSWORD
+    Wrong MONGO_URI
+
+Problem: Other laptop cannot open health URLs.
+
+Check:
+
+    Use main laptop IP, not localhost
+    Windows Firewall allows ports 5000 and 5001
+    Both laptops are on same network or VPN
+
+Problem: Live Server works on main laptop but not on other laptop.
+
+Check:
+
+    Use http://MAIN-LAPTOP-IP:5500/...
+    Windows Firewall allows port 5500
+    Live Server is still running
+

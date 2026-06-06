@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NexaBank — Administration Portal</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,Arial,sans-serif;}
+body{background:#f0f4f8;min-height:100vh;display:flex;flex-direction:column;}
+.topbar{background:#0f2744;color:#fff;padding:.42rem 2rem;font-size:.74rem;
+        display:flex;justify-content:space-between;align-items:center;}
+.topbar a{color:#60a5fa;text-decoration:none;margin-left:1.2rem;}
+.topbar a:hover{text-decoration:underline;}
+.topbar-right{display:flex;align-items:center;gap:.5rem;font-size:.72rem;color:rgba(255,255,255,.65);}
+.topbar-right svg{width:13px;height:13px;fill:currentColor;}
+header{background:#fff;border-bottom:3px solid #1a56db;padding:.9rem 2rem;
+       display:flex;align-items:center;gap:1rem;box-shadow:0 2px 6px rgba(0,0,0,.07);}
+.logo{display:flex;align-items:center;gap:.7rem;}
+.logo-icon{background:#1a56db;color:#fff;border-radius:8px;width:36px;height:36px;
+           display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:800;}
+.logo-text{font-size:1.2rem;font-weight:700;color:#0f2744;}
+.logo-text span{color:#1a56db;}
+.logo-divider{width:1px;height:28px;background:#e2e8f0;margin:0 .5rem;}
+.portal-label{font-size:.8rem;color:#64748b;font-weight:500;}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:1rem;}
+.cert-badge{display:flex;align-items:center;gap:.35rem;font-size:.72rem;color:#059669;
+            background:#ecfdf5;border:1px solid #a7f3d0;border-radius:20px;padding:.28rem .75rem;font-weight:500;}
+.cert-badge::before{content:'';width:8px;height:8px;border-radius:50%;background:#10b981;}
+.main{flex:1;display:flex;align-items:center;justify-content:center;padding:2.5rem 1rem;
+      background:linear-gradient(140deg,#e8f0ff 0%,#f0f4f8 60%,#e8f0ff 100%);}
+.login-card{background:#fff;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.11);
+            width:100%;max-width:430px;overflow:hidden;}
+.card-top{background:linear-gradient(135deg,#0f2744 0%,#1a56db 100%);padding:1.8rem 2rem;
+          color:#fff;position:relative;overflow:hidden;}
+.card-top::before{content:'';position:absolute;right:-40px;top:-40px;width:160px;height:160px;
+                  border-radius:50%;background:rgba(255,255,255,.05);}
+.card-top::after{content:'';position:absolute;left:-30px;bottom:-50px;width:120px;height:120px;
+                 border-radius:50%;background:rgba(255,255,255,.04);}
+.ct-tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.6);
+        font-weight:600;margin-bottom:.6rem;}
+.ct-title{font-size:1.3rem;font-weight:700;margin-bottom:.3rem;position:relative;z-index:1;}
+.ct-sub{font-size:.8rem;color:rgba(255,255,255,.7);position:relative;z-index:1;}
+.ct-lockicon{position:absolute;right:2rem;top:50%;transform:translateY(-50%);
+             font-size:2.8rem;opacity:.12;z-index:0;}
+.card-body{padding:1.8rem 2rem 2rem;}
+.notice{background:#fffbeb;border:1px solid #fde68a;border-left:3px solid #f59e0b;
+        border-radius:5px;padding:.75rem 1rem;font-size:.79rem;color:#78350f;
+        margin-bottom:1.5rem;display:flex;gap:.5rem;align-items:flex-start;line-height:1.5;}
+.notice-icon{flex-shrink:0;margin-top:.05rem;font-size:.9rem;}
+.field-group{margin-bottom:1.15rem;}
+label{display:block;font-size:.8rem;font-weight:600;color:#374151;margin-bottom:.38rem;
+      text-transform:uppercase;letter-spacing:.04em;}
+.input-wrap{position:relative;}
+.input-wrap svg{position:absolute;left:.75rem;top:50%;transform:translateY(-50%);
+                width:16px;height:16px;fill:none;stroke:#94a3b8;stroke-width:1.8;}
+input[type=text],input[type=password]{
+  width:100%;border:1.5px solid #e2e8f0;border-radius:6px;
+  padding:.68rem .9rem .68rem 2.4rem;font-size:.92rem;color:#111;
+  background:#f8fafc;transition:.15s;outline:none;}
+input:focus{border-color:#1a56db;background:#fff;box-shadow:0 0 0 3px rgba(26,86,219,.09);}
+.row{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.3rem;}
+.remember{display:flex;align-items:center;gap:.45rem;font-size:.8rem;color:#64748b;cursor:pointer;}
+.remember input[type=checkbox]{accent-color:#1a56db;width:14px;height:14px;cursor:pointer;}
+.forgot{font-size:.8rem;color:#1a56db;text-decoration:none;}
+.forgot:hover{text-decoration:underline;}
+.err-box{display:none;background:#fef2f2;border:1px solid #fca5a5;border-radius:5px;
+         color:#b91c1c;font-size:.82rem;padding:.65rem .9rem;margin-bottom:1.1rem;line-height:1.5;}
+.btn-login{width:100%;background:linear-gradient(90deg,#1a56db,#2563eb);color:#fff;
+           border:none;border-radius:7px;padding:.8rem;font-size:.95rem;font-weight:600;
+           cursor:pointer;transition:.18s;display:flex;align-items:center;justify-content:center;gap:.5rem;}
+.btn-login:hover{background:linear-gradient(90deg,#1e40af,#1a56db);}
+.btn-login:disabled{opacity:.6;cursor:wait;}
+.spin{width:16px;height:16px;border:2px solid rgba(255,255,255,.35);
+      border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ssl-row{display:flex;align-items:center;justify-content:center;gap:.5rem;
+         font-size:.74rem;color:#94a3b8;margin-top:1.1rem;}
+.ssl-dot{width:7px;height:7px;border-radius:50%;background:#10b981;}
+.divider{border:none;border-top:1px solid #f1f5f9;margin:1.2rem 0;}
+.links{display:flex;justify-content:center;gap:1.5rem;font-size:.78rem;}
+.links a{color:#64748b;text-decoration:none;}
+.links a:hover{color:#1a56db;}
+footer{background:#0f2744;color:rgba(255,255,255,.45);font-size:.72rem;
+       padding:.7rem 2rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.3rem;}
+#attempts-notice{display:none;background:#fff7ed;border:1px solid #fed7aa;
+                 border-radius:5px;padding:.6rem .9rem;font-size:.79rem;color:#c2410c;margin-bottom:1rem;}
+
+/* ── Soft Lock visual on button (kept for SHADOW redirect animation) ── */
+@keyframes lock-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.lock-shake{animation:lock-shake .35s ease;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span>NexaBank Internal Systems &nbsp;·&nbsp; Administration Portal &nbsp;·&nbsp; v5.0</span>
+  <div class="topbar-right">
+    <svg viewBox="0 0 24 24"><path d="M12 2L4 6v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V6L12 2z"/></svg>
+    Encrypted &nbsp;|&nbsp;
+    <a href="#">IT Helpdesk</a>
+    <a href="#">Support</a>
+    <a href="#">Compliance</a>
+  </div>
+</div>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">B</div>
+    <div class="logo-text"><span>Nexa</span>Bank</div>
+  </div>
+  <div class="logo-divider"></div>
+  <div class="portal-label">Administration &amp; Operations Portal</div>
+  <div class="header-right">
+    <div class="cert-badge">SSL Secured</div>
+  </div>
+</header>
+
+<div class="main">
+  <div class="login-card">
+    <div class="card-top">
+      <div class="ct-lockicon">🔐</div>
+      <div class="ct-tag">Restricted Access</div>
+      <div class="ct-title">Administrator Sign In</div>
+      <div class="ct-sub">For authorised NexaBank personnel only · All access is logged</div>
+    </div>
+
+    <div class="card-body">
+      <div class="notice">
+        <div class="notice-icon">⚠️</div>
+        <div>This portal is restricted to authorised employees of NexaBank Pvt. Ltd.
+          Unauthorised access attempts are a criminal offence under IT Act 2000 §66 and
+          are automatically reported to our Cyber Security team.</div>
+      </div>
+
+      <div class="err-box"    id="err-box"></div>
+      <div id="attempts-notice"></div>
+      <div class="field-group">
+        <label for="hp-user">Admin Username</label>
+        <div class="input-wrap">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 10-16 0"/></svg>
+          <input type="text" id="hp-user" placeholder="username@nexabank.in"
+                 autocomplete="username" spellcheck="false"
+                 onkeydown="if(event.key==='Enter') tryLogin()"/>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="hp-pass">Password</label>
+        <div class="input-wrap">
+          <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+          <input type="password" id="hp-pass" placeholder="Enter your password"
+                 autocomplete="current-password"
+                 onkeydown="if(event.key==='Enter') tryLogin()"/>
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="remember">
+          <input type="checkbox" id="remember-me"/> Keep me signed in for 8 hours
+        </label>
+        <a class="forgot" href="#">Forgot password?</a>
+      </div>
+
+      <button class="btn-login" id="login-btn" onclick="tryLogin()">
+        Sign In to Admin Console
+      </button>
+
+      <div class="ssl-row">
+        <div class="ssl-dot"></div>
+        256-bit TLS 1.3 &nbsp;·&nbsp; Session monitored &nbsp;·&nbsp; All access logged
+      </div>
+
+      <hr class="divider"/>
+      <div class="links">
+        <a href="#">IT Helpdesk</a>
+        <a href="#">Password Reset</a>
+        <a href="#">Security Policy</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+<span>© 2026 NexaBank Pvt. Ltd. &nbsp;|&nbsp; Internal Use Only &nbsp;|&nbsp; Confidential</span>
+  <span>All login attempts are permanently recorded for security audit.</span>
+</footer>
+
+<script>
+/* ★ v5: honeypot_site sends to honeypot_api.
+   The middleware intercepts SHADOW sessions before they hit any route.
+   MONITORED sessions are silently tracked by the ThreatOps dashboard.
+   THROTTLED sessions see a slow response (middleware adds jitter).
+   All sessions — regardless of tag — always get a fake error message.
+   No real backend is ever called from this page. */
+
+function localApiBase(port) {
+  const host = window.location.hostname || "localhost";
+  return `http://${host}:${port}`;
+}
+
+const HP_API = window.HONEYPOT_API || localApiBase(5001);
+
+const FAKE_ERRORS = [
+  "Invalid username or password. Please try again.",
+  "Authentication failed. Please check your credentials.",
+  "Incorrect credentials. Note: multiple failed attempts will lock your account.",
+  "Access denied. Your credentials could not be verified.",
+  "Login failed. Please contact IT helpdesk if the issue persists.",
+  "Invalid credentials. Your account may be temporarily suspended.",
+];
+
+let attempts = 0;
+
+function getDeviceFp() {
+  try {
+    const c = document.createElement("canvas");
+    const ctx = c.getContext("2d");
+    ctx.textBaseline = "top";
+    ctx.font = "14px Arial";
+    ctx.fillStyle = "#f60";
+    ctx.fillRect(125, 1, 62, 20);
+    ctx.fillStyle = "#069";
+    ctx.fillText("NexaBank$@#!", 2, 15);
+    ctx.fillStyle = "rgba(102,204,0,0.7)";
+    ctx.fillText("NexaBank$@#!", 4, 17);
+    const raw = c.toDataURL();
+    let h = 0;
+    for (let i = 0; i < raw.length; i++) {
+      h = Math.imul(31, h) + raw.charCodeAt(i) | 0;
+    }
+    return "cvs_" + Math.abs(h).toString(16).padStart(8, "0");
+  } catch(e) {
+    return "cvs_unavailable";
+  }
+}
+
+async function tryLogin() {
+  const username  = document.getElementById("hp-user").value.trim();
+  const password  = document.getElementById("hp-pass").value;
+  const btn       = document.getElementById("login-btn");
+  const errBox    = document.getElementById("err-box");
+  const attNotice = document.getElementById("attempts-notice");
+
+  if (!username || !password) {
+    errBox.textContent = "Please enter both username and password.";
+    errBox.style.display = "block";
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> Authenticating...';
+  errBox.style.display = "none";
+  attNotice.style.display = "none";
+
+  let respBody = {};
+  try {
+    const resp = await fetch(`${HP_API}/api/honeypot/login`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({username, password, device_fp: getDeviceFp()})
+    });
+    respBody = await resp.json().catch(() => ({}));
+  } catch(e) {
+    respBody = {};
+  }
+
+  const tag = respBody.session_tag || "LEGIT";
+
+  if (tag === "SHADOW") {
+    btn.innerHTML = '<span class="spin"></span> Verifying credentials...';
+    btn.classList.add("lock-shake");
+    await new Promise(r => setTimeout(r, 1000));
+    btn.textContent = "Access granted. Redirecting...";
+    btn.style.background = "linear-gradient(90deg,#059669,#10b981)";
+    await new Promise(r => setTimeout(r, 900 + Math.random() * 500));
+    const decoyToken = respBody.token || ("DECOY_" + Math.random().toString(36).slice(2));
+    sessionStorage.setItem("decoy_token", decoyToken);
+    sessionStorage.setItem("decoy_username", username);
+    window.location.href = `${HP_API}/api/honeypot/decoy/page?token=${decoyToken}`;
+    return;
+  }
+
+  if (tag === "THROTTLED") {
+    attNotice.textContent = "Server is processing. Please wait before retrying.";
+    attNotice.style.display = "block";
+  }
+
+  await new Promise(r => setTimeout(r, 700 + Math.random() * 900));
+  attempts++;
+
+  if (attempts >= 3) {
+    const remaining = Math.max(0, 5 - attempts);
+    attNotice.textContent = `Warning: ${attempts} failed attempt${attempts > 1 ? "s" : ""}. `
+      + (remaining > 0
+          ? `${remaining} more attempt${remaining > 1 ? "s" : ""} before account lock.`
+          : "Your account has been temporarily locked. Contact IT helpdesk.");
+    attNotice.style.display = "block";
+  }
+
+  if (attempts >= 5) {
+    errBox.textContent = "Account locked. Retrying in 10 seconds...";
+    btn.textContent = "Account locked - waiting...";
+    btn.style.background = "#374151";
+    btn.classList.add("lock-shake");
+    setTimeout(() => {
+      attempts = 0;
+      btn.disabled = false;
+      btn.style.background = "";
+      btn.innerHTML = "Sign In to Admin Console";
+      errBox.textContent = "Account lock lifted. You may retry.";
+    }, 10000);
+  } else {
+    errBox.textContent = FAKE_ERRORS[Math.min(attempts - 1, FAKE_ERRORS.length - 1)];
+    btn.disabled = false;
+    btn.style.background = "";
+    btn.innerHTML = "Sign In to Admin Console";
+  }
+
+  errBox.style.display = "block";
+  document.getElementById("hp-pass").value = "";
+  if (attempts < 5) document.getElementById("hp-pass").focus();
+}
+
+</script>
+</body>
+</html>
