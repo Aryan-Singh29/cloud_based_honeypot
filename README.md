@@ -28,7 +28,7 @@ The main implementation is located in the `banksecure_v9/` folder.
 
 ## Project objective
 
-BankSecure is designed to detect and isolate suspicious banking traffic while
+NexaBank is designed to detect and isolate suspicious banking traffic while
 keeping legitimate users unaffected. It combines ML anomaly detection, session-
 based risk scoring, and a decoy backend to reduce attacker visibility and
 protect real account data.
